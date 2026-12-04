@@ -1,0 +1,131 @@
+# rango
+
+**A shared workspace for teams that code with AI agents (Claude Code, Codex).**
+
+Everyone keeps their own agent and their own account. rango lets each agent know
+what the rest of the team is doing. When someone changes a file the whole team
+depends on, such as an API schema or a data format, every other agent hears about
+it on its next prompt, before anything is pushed.
+
+## What you get
+
+- **An app to work with your agents.** Paste a GitHub link to open a repo. Then
+  start Claude Code or Codex sessions and approve risky commands with one click.
+  It also has worktrees, a terminal, and a Git panel (pull, push, PR + merge).
+- **A team view.** See who is working on what, which shared files changed (with
+  the diff), and a brief the whole team can edit.
+- **Team context for your agents.** Claude Code gets it through hooks, and both
+  agents can query it through an MCP server.
+- **No cloud, no API key.** A small hub runs on one teammate's computer. rango uses
+  the `claude` and `codex` commands you are already signed in to.
+
+## Requirements
+
+- macOS, Linux, or Windows with WSL
+- Node.js 22.18 or later, git, and python3 (for the built-in terminal)
+- Claude Code or Codex, installed and signed in
+- Chrome or Edge for the app window. Any browser works with `rango open`.
+
+## Quick start
+
+```bash
+npx rango-app app
+```
+
+1. **Open a repo.** Paste a GitHub link, which is cloned into `~/rango`, or pick a
+   folder on your computer.
+2. **Start a session.** Pick Claude Code or Codex and type what you want done.
+
+To add rango to your desktop or app launcher, run:
+
+```bash
+npx rango-app app --shortcut
+```
+
+The app switches between light and dark mode, and between English and French
+(the buttons at the top).
+
+## Work as a team
+
+1. **Create the team.** Open the team repo in the app (it must be on GitHub). Go to
+   the **Team** tab and click **Create team**. Your computer now hosts the team,
+   so keep the app open.
+2. **Invite people.** Type a teammate's GitHub username and click **Invite**. Send
+   them the line it gives you.
+3. **They paste the line in a terminal.** It installs what is missing (even
+   Node.js), connects GitHub, clones the repo, shows what will be shared, and asks
+   for their consent.
+
+**Teammate on another network?** Tick **From anywhere** before inviting. The
+invitation then goes through [Tailscale Funnel](https://tailscale.com/kb/1223/funnel).
+Only the host needs Tailscale.
+
+**Declare your shared files (optional).** In the repo, run `rango init` to pick
+the files the team depends on. Then commit `.harness/contracts`. rango calls these
+files *contracts*. When one changes, every agent is told.
+
+**Hosting from Windows (WSL) for teammates on the same Wi-Fi?** WSL must use
+mirrored networking. To turn it on, add `networkingMode=mirrored` under `[wsl2]`
+in `%UserProfile%\.wslconfig`, then run `wsl --shutdown`. The app tells you when
+this is missing. If Windows blocks your teammates, it shows a button to allow
+network access.
+
+## What is shared
+
+- **Shared with your team:** your GitHub username, and the title of each session
+  (the first line of its first message, with secrets masked). Also shared: the
+  branch, the changed files, the commits, and the diffs of contract files.
+- **Never shared:** the rest of your messages, transcripts, `.env` files, and keys.
+- **Secrets are removed on your computer** before anything is sent: API keys,
+  tokens, and private keys.
+- **Only sessions you start from the rango app are shared.** Claude Code or Codex
+  used elsewhere stays private.
+
+## Commands
+
+`hm` is a short alias for `rango`.
+
+| Command | What it does |
+| --- | --- |
+| `rango app` | Open the app in its own window |
+| `rango open` | Open the app in a browser tab (`--demo` adds a made-up team) |
+| `rango status` | Show what the team is doing |
+| `rango doctor` | Check what is broken on this computer |
+| `rango card preview` | Show exactly what would leave this computer |
+| `rango pause` / `rango resume` | Stop or restart sharing |
+| `rango member list` / `rango member revoke <name>` | List or remove teammates |
+| `rango uninstall` | Remove rango from this repo |
+
+You can also run a team from the terminal, without the app:
+
+```bash
+npx rango-app hub --team my-team    # start the hub; it prints your own join line
+npx rango-app join hm1.…            # run in the team repo with that line
+rango init                          # pick the contract files
+rango invite alex                   # print a single-use line for a teammate
+rango invite alex --via funnel      # same, for a teammate on another network
+```
+
+## Development
+
+```bash
+npm install
+npm test             # unit and end-to-end tests
+npm run typecheck
+npm run build        # bundles dist/hm.js, which is what npm publishes
+npm install -g .     # use rango from this checkout
+rango hub --dev      # plain HTTP hub on 127.0.0.1:7480, for local tries
+```
+
+The tests never touch your real Claude Code or Codex settings. Each simulated
+teammate gets its own home and config folders.
+
+The website is in `site/`: plain HTML, CSS and JavaScript, with no build step.
+To look at it, run `python3 -m http.server --directory site` and open
+http://localhost:8000. It is online at https://getrango.pages.dev; to publish a
+new version, run `npx wrangler pages deploy site --project-name getrango --branch main`.
+
+## License
+
+[MIT](LICENSE). rango was previously called harness-multi (npm package
+`harness-multi`, command `hm`).

@@ -1,0 +1,35 @@
+#!/bin/sh
+# rango launcher. Hook fast path: outside an agent started by the app
+# (HM_RUNNER=1) or outside an enrolled team clone, exit at once without
+# starting Node or git. Only sessions run through rango are shared.
+self=$(readlink -f "$0" 2>/dev/null || echo "$0")
+# rango was called harness-multi: until the app first runs, its state folder has the old name.
+st=${XDG_STATE_HOME:-$HOME/.local/state}/rango
+[ -d "$st" ] || [ ! -d "${st%/rango}/harness-multi" ] || st=${st%/rango}/harness-multi
+st=${HM_STATE_DIR:-$st}
+if [ "$1" = "hook" ] && [ "${HM_DISABLE:-0}" != "1" ]; then
+  [ "${HM_RUNNER:-0}" = "1" ] || exit 0
+  roots="$st/roots"
+  [ -s "$roots" ] || exit 0
+  d=$(pwd -P)
+  while [ ! -e "$d/.git" ]; do
+    [ "$d" = "/" ] && exit 0
+    d=$(dirname "$d")
+  done
+  if [ -f "$d/.git" ]; then
+    # linked worktree: .git is a file "gitdir: <clone>/.git/worktrees/<name>"
+    g=$(sed -n 's/^gitdir: //p' "$d/.git")
+    case "$g" in */.git/worktrees/*) d=${g%%/.git/worktrees/*} ;; esac
+  fi
+  grep -qxF "$d" "$roots" || exit 0
+elif [ "${HM_DISABLE:-0}" = "1" ] && [ "$1" = "hook" ]; then
+  exit 0
+fi
+here=$(dirname "$(dirname "$self")")
+export HM_LAUNCHER="$self"
+# Absolute node path saved by join (GUI apps may not inherit the shell PATH).
+node_bin=${HM_NODE:-$(cat "$st/node" 2>/dev/null)}
+[ -x "$node_bin" ] || node_bin=node
+entry="$here/dist/hm.js"
+[ -f "$entry" ] || entry="$here/src/hm.ts"   # source checkout without a build
+exec "$node_bin" --disable-warning=ExperimentalWarning "$entry" "$@"

@@ -1,0 +1,26 @@
+# Publishes to npm when a version tag is pushed (git tag v0.2.0 && git push origin v0.2.0).
+# Uses npm trusted publishing (OIDC): no token stored, no 2FA prompt.
+# One-time setup on npmjs.com: package rango-app > Settings > Trusted Publisher >
+# GitHub Actions, repository Tphhhhh/rango, workflow release.yml.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches package.json version
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm install -g npm@latest
+      - name: Publish (prepublishOnly runs typecheck, build and tests)
+        run: npm publish --access public

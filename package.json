@@ -1,0 +1,56 @@
+{
+  "name": "rango-app",
+  "version": "0.3.22",
+  "description": "Shared team context for coding agents: each teammate keeps their own Claude Code or Codex, a small hub on the team network relays who works on what and contract changes.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "mcp",
+    "agents",
+    "hackathon",
+    "team",
+    "context"
+  ],
+  "bin": {
+    "rango": "bin/hm",
+    "rango-app": "bin/hm",
+    "hm": "bin/hm"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tphhhhh/rango.git"
+  },
+  "files": [
+    "bin/",
+    "scripts/join.sh",
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test --no-warnings --import ./test/setup.ts 'test/**/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^24.19.4",
+    "@types/ws": "^8.5.12",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "esbuild": "^0.25.12",
+    "hono": "^4.13.23",
+    "ignore": "^7.0.17",
+    "selfsigned": "^2.4.1",
+    "typescript": "^5.9.3",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+.gstack/
+.hm-dev/
+*.log
+dist/
+*.tgz
+.claude/worktrees/
+
+# Private notes, kept on your computer only
+PLAN.md
+TODOS.md

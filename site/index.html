@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rango · shared context for coding agents</title>
+  <meta name="description" content="rango is a free, open-source workspace for teams that code with Claude Code and Codex. It runs on your computers, with no API key and your own account.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d0d0c">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="rango · shared context for coding agents">
+  <meta property="og:description" content="A free, open-source workspace for teams that code with Claude Code and Codex. It runs on your computers, with no API key and your own account.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="demo.css">
+  <script>
+    // Before first paint: mark that scripts run, and pick the language (the FR/EN button, else the browser's).
+    (function () {
+      var d = document.documentElement, l = null;
+      d.classList.add('js');
+      try { l = localStorage.getItem('rango-lang'); } catch (e) {}
+      if (l !== 'fr' && l !== 'en') l = (navigator.language || '').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en';
+      d.lang = l;
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#how" data-i18n="skip">Skip to content</a>
+
+  <header class="top" id="topbar">
+    <a class="brand" href="#top" aria-label="rango">
+      <svg viewBox="15 26 70 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5.5"><circle cx="39" cy="50" r="20"/><circle cx="61" cy="50" r="20"/></g></svg>
+      <span>rango</span>
+    </a>
+    <nav aria-label="Sections">
+      <a class="br" href="#how" data-i18n="nav.how">how it works</a>
+      <a class="br" href="#team" data-i18n="nav.team">team</a>
+      <a class="br" href="#privacy" data-i18n="nav.privacy">privacy</a>
+      <a class="br" href="#cli" data-i18n="nav.cli">commands</a>
+    </nav>
+    <div class="top-right">
+      <button class="lang" id="lang" type="button" aria-label="Language / Langue"><span data-lang="en">EN</span><i>/</i><span data-lang="fr">FR</span></button>
+      <a class="br gh" href="https://github.com/Tphhhhh/rango" rel="noopener">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- ───────────────────────────────────────────── hero -->
+    <section class="hero" id="top" data-sec="00" data-name="rango">
+      <div class="hero-art" aria-hidden="true">
+        <canvas id="rings"></canvas>
+      </div>
+      <div class="wrap hero-wrap">
+        <div class="hero-copy">
+          <h1 data-i18n="hero.h1">Every agent knows<br>what the team<br>is doing.</h1>
+          <p class="lede" data-i18n="hero.lede">rango is a shared workspace for teams that code with Claude Code and Codex. When a teammate changes a file you depend on, your agent knows on its next prompt.</p>
+          <div class="cmd" data-copy="npx rango-app app">
+            <span class="cmd-p" aria-hidden="true">$</span><code>npx rango-app app</code>
+            <button class="btn" type="button" data-copy-btn><span data-i18n="copy">copy</span></button>
+          </div>
+          <ul class="facts">
+            <li data-i18n="fact.0">100% open source and free</li>
+            <li data-i18n="fact.1">Runs on your computers</li>
+            <li data-i18n="fact.2">No API key</li>
+            <li data-i18n="fact.3">Your own account, Claude or Codex</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────── 01 the moment -->
+    <section class="sec" id="how" data-sec="01" data-name="the moment" data-name-fr="le moment">
+      <div class="wrap">
+        <div class="rule"><span class="rule-n">01</span><span class="rule-t" data-i18n="s1.label">the moment</span><i></i></div>
+        <div class="head reveal">
+          <h2 data-i18n="s1.h2">A contract changes. <br>Every agent knows.</h2>
+          <p data-i18n="s1.p">rango calls the files your whole team depends on <em>contracts</em>: an API schema, a data format. When one changes on a teammate's computer, the hub relays it and your agent reads it with its next prompt. Try it: this is the app, with a made-up team. You are malik.</p>
+        </div>
+
+        <div class="demo-frame reveal" id="demo">
+          <div class="demo-bar"><span class="demo-dots" aria-hidden="true">●●●</span><span class="demo-title">rango · shop</span><span class="demo-tag" data-i18n="demo.tag">live demo · made-up team</span></div>
+          <div class="rg" id="rg-app" data-theme="dark">
+            <noscript><p class="demo-fallback">The live demo needs JavaScript. In short: ines changes api/schema.ts on her computer, the hub relays it, and your agent reads the change with your next prompt, before anything is pushed.</p></noscript>
+          </div>
+        </div>
+
+        <div class="beats reveal">
+          <ol id="beats">
+            <li class="beat"><span class="beat-n">1</span><span data-i18n="beat.1">ines's agent edits a contract file.</span></li>
+            <li class="beat"><span class="beat-n">2</span><span data-i18n="beat.2">The hub relays the change. Nothing is pushed.</span></li>
+            <li class="beat"><span class="beat-n">3</span><span data-i18n="beat.3">Your agent learns it with your next prompt.</span></li>
+          </ol>
+          <button class="btn ghost" type="button" id="replay"><span data-i18n="replay">restart</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────── 02 what you get -->
+    <section class="sec" id="app" data-sec="02" data-name="what you get" data-name-fr="ce que tu obtiens">
+      <div class="wrap">
+        <div class="rule"><span class="rule-n">02</span><span class="rule-t" data-i18n="s2.label">what you get</span><i></i></div>
+        <div class="head reveal">
+          <h2 data-i18n="s2.h2">One window for your agents <br>and your team.</h2>
+        </div>
+
+        <div class="rows">
+          <article class="row reveal">
+            <span class="row-n">a</span>
+            <div class="row-text">
+              <h3 data-i18n="f1.t">An app to work with your agents</h3>
+              <p data-i18n="f1.p">Paste a GitHub link to open a repo. Start Claude Code or Codex sessions and approve risky commands with one click. Worktrees, a terminal and a Git panel are built in.</p>
+            </div>
+            <pre class="pic" aria-hidden="true" data-i18n="f1.pic">┌─────────┬──────────────────┐
+│ <b>▸ shop</b>  │ <b>&gt; fix the 401</b>    │
+│   api   │ ● Edit auth.ts   │
+│   docs  │ <u>? npm test</u>       │
+│         │   <b>[allow]</b> [deny] │
+└─────────┴──────────────────┘</pre>
+          </article>
+
+          <article class="row reveal">
+            <span class="row-n">b</span>
+            <div class="row-text">
+              <h3 data-i18n="f2.t">A team view</h3>
+              <p data-i18n="f2.p">See who is working on what, which shared files changed, with the diff, and a brief the whole team can edit.</p>
+            </div>
+            <pre class="pic" aria-hidden="true" data-i18n="f2.pic"><b>ines</b>   ● working   orders
+<b>malik</b>  ● working   checkout
+<b>lou</b>    ○ waiting   docs
+──────────────────────────────
+<u>api/schema.ts          +1 −1</u>
+brief v3 · edited by ines</pre>
+          </article>
+
+          <article class="row reveal">
+            <span class="row-n">c</span>
+            <div class="row-text">
+              <h3 data-i18n="f3.t">Team context for your agents</h3>
+              <p data-i18n="f3.p">Claude Code gets it through hooks. Both agents can query it through an MCP server.</p>
+            </div>
+            <pre class="pic" aria-hidden="true" data-i18n="f3.pic"><b>team context</b>
+     │
+     ├── hooks ──▶ claude code
+     │
+     └── mcp ────▶ claude code
+                   codex</pre>
+          </article>
+
+          <article class="row reveal">
+            <span class="row-n">d</span>
+            <div class="row-text">
+              <h3 data-i18n="f4.t">It runs on your computers</h3>
+              <p data-i18n="f4.p">The app runs on your computer. A small hub, on one teammate's computer, relays the team's context. rango has no server of its own.</p>
+            </div>
+            <pre class="pic" aria-hidden="true" data-i18n="f4.pic">ines ─────┐
+malik ────┼──▶ <b>hub</b>
+lou ──────┘    on ines's laptop
+
+rango server  ✗ none</pre>
+          </article>
+
+          <article class="row reveal">
+            <span class="row-n">e</span>
+            <div class="row-text">
+              <h3 data-i18n="f5.t">No API key, the provider you choose</h3>
+              <p data-i18n="f5.p">rango drives the <code>claude</code> and <code>codex</code> commands you are already signed in to, so it uses the account you already have. One teammate can work with Claude Code, another with Codex.</p>
+            </div>
+            <pre class="pic" aria-hidden="true" data-i18n="f5.pic"><b>malik</b>  claude code  Anthropic account
+<b>ines</b>   codex        OpenAI account
+<b>lou</b>    claude code  Anthropic account
+
+api key  ✗ none</pre>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────── 03 team -->
+    <section class="sec" id="team" data-sec="03" data-name="work as a team" data-name-fr="travailler en équipe">
+      <div class="wrap">
+        <div class="rule"><span class="rule-n">03</span><span class="rule-t" data-i18n="s3.label">work as a team</span><i></i></div>
+        <div class="head reveal">
+          <h2 data-i18n="s3.h2">A team in three steps.</h2>
+        </div>
+
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-n">01</span>
+            <h3 data-i18n="st1.t">Create the team</h3>
+            <p data-i18n="st1.p">Open the team repo in the app, go to the <b>Team</b> tab and click <b>Create team</b>. Your computer now hosts the team, so keep the app open.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-n">02</span>
+            <h3 data-i18n="st2.t">Invite people</h3>
+            <p data-i18n="st2.p">Type a teammate's GitHub username and click <b>Invite</b>. Send them the line it gives you.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-n">03</span>
+            <h3 data-i18n="st3.t">They paste one line</h3>
+            <p data-i18n="st3.p">In a terminal. It installs what is missing, even Node.js, connects GitHub, clones the repo, shows what will be shared, and asks for their consent.</p>
+          </li>
+        </ol>
+
+        <div class="invite reveal">
+          <div class="invite-line">
+            <span class="tag" data-i18n="inv.tag">the line</span>
+            <div class="cmd flat"><span class="cmd-p" aria-hidden="true">$</span><code>npx rango-app@latest join hm1.eyJ1IjoiaHR0cHM6Ly8xOTIuMTY4LjEuMjQ6NzQ4MCIsInQiOiI<span class="fade">3ZjJhOWM0ZTFi…</span></code></div>
+            <p class="note" data-i18n="inv.note">Single use, with the hub's certificate inside. Teammate on another network? Tick <b>From anywhere</b> before inviting: the invitation then goes through <a class="ul" href="https://tailscale.com/kb/1223/funnel" rel="noopener">Tailscale Funnel</a>. Only the host needs Tailscale.</p>
+          </div>
+          <pre class="pic topo" aria-hidden="true" data-i18n="inv.pic"><b>malik</b> ───────────────┐
+same wi-fi           │     ┌──────────────────┐
+                     ├────▶│ <b>hub</b>              │
+<b>lou</b> ─ ─ ─ ─ ─ ─ ─ ─ ─┘     │ on ines's laptop │
+anywhere, via funnel       └──────────────────┘</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────── 04 privacy -->
+    <section class="sec" id="privacy" data-sec="04" data-name="what is shared" data-name-fr="ce qui est partagé">
+      <div class="wrap">
+        <div class="rule"><span class="rule-n">04</span><span class="rule-t" data-i18n="s4.label">what is shared</span><i></i></div>
+        <div class="head reveal">
+          <h2 data-i18n="s4.h2">You see exactly what leaves <br>your computer.</h2>
+        </div>
+
+        <div class="privacy">
+          <div class="diff reveal" role="group" aria-label="shared / never shared">
+            <div class="diff-bar"><span>$ rango card preview</span><span class="diff-stat"><b class="plus">+4</b> <b class="minus">−3</b></span></div>
+            <div class="diff-body">
+              <div class="dl hunk" data-i18n="d.h1">@@ shared with your team @@</div>
+              <div class="dl add"><i>+</i><span data-i18n="d.a1">your GitHub username</span></div>
+              <div class="dl add"><i>+</i><span data-i18n="d.a2">the title of each session <small>first line of its first message, secrets masked</small></span></div>
+              <div class="dl add"><i>+</i><span data-i18n="d.a3">the branch, the changed files, the commits</span></div>
+              <div class="dl add"><i>+</i><span data-i18n="d.a4">the diffs of contract files</span></div>
+              <div class="dl hunk" data-i18n="d.h2">@@ never shared @@</div>
+              <div class="dl del"><i>−</i><span data-i18n="d.r1">the rest of your messages</span></div>
+              <div class="dl del"><i>−</i><span data-i18n="d.r2">transcripts</span></div>
+              <div class="dl del"><i>−</i><span data-i18n="d.r3">.env files and keys</span></div>
+            </div>
+          </div>
+
+          <div class="notes">
+            <div class="note-block reveal">
+              <div class="mask" aria-hidden="true"><code id="mask-line">STRIPE_KEY=sk_live_4eC39HqLyjWDarjtT1zdp7dc</code></div>
+              <h3 data-i18n="n1.t">Secrets are removed on your computer</h3>
+              <p data-i18n="n1.p">API keys, tokens and private keys are masked before anything is sent.</p>
+            </div>
+            <div class="note-block reveal">
+              <h3 data-i18n="n2.t">Only rango sessions are shared</h3>
+              <p data-i18n="n2.p">Claude Code or Codex used elsewhere stays private.</p>
+            </div>
+            <div class="note-block reveal">
+              <h3 data-i18n="n3.t">Pause whenever you want</h3>
+              <p data-i18n="n3.p"><code>rango pause</code> stops sharing, <code>rango resume</code> restarts it.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────── 05 commands -->
+    <section class="sec" id="cli" data-sec="05" data-name="commands" data-name-fr="commandes">
+      <div class="wrap">
+        <div class="rule"><span class="rule-n">05</span><span class="rule-t" data-i18n="s5.label">commands</span><i></i></div>
+        <div class="head reveal">
+          <h2 data-i18n="s5.h2">At home in the terminal.</h2>
+          <p data-i18n="s5.p">A team can also run without the app, from the command line. <code>hm</code> is a short alias for <code>rango</code>. This terminal is a demo with a made-up team: click a command, or type one.</p>
+        </div>
+
+        <div class="cli reveal">
+          <ul class="cmds" id="cmds">
+            <li><button type="button" data-run="rango status"><code>rango status</code><span data-i18n="c.status">Show what the team is doing</span></button></li>
+            <li><button type="button" data-run="rango doctor"><code>rango doctor</code><span data-i18n="c.doctor">Check what is broken on this computer</span></button></li>
+            <li><button type="button" data-run="rango card preview"><code>rango card preview</code><span data-i18n="c.preview">Show exactly what would leave this computer</span></button></li>
+            <li><button type="button" data-run="rango pause"><code>rango pause</code><span data-i18n="c.pause">Stop sharing</span></button></li>
+            <li><button type="button" data-run="rango resume"><code>rango resume</code><span data-i18n="c.resume">Restart sharing</span></button></li>
+            <li><button type="button" data-run="rango member list"><code>rango member list</code><span data-i18n="c.members">List teammates</span></button></li>
+            <li><button type="button" data-run="rango help"><code>rango help</code><span data-i18n="c.help">Everything else</span></button></li>
+          </ul>
+
+          <div class="shell" id="shell">
+            <div class="shell-bar"><span>malik@laptop: ~/rango/shop</span><span class="shell-tag" data-i18n="cli.tag">demo · made-up team</span></div>
+            <div class="shell-out" id="shell-out" role="log" aria-live="polite" tabindex="0"></div>
+            <form class="shell-in" id="shell-form" autocomplete="off">
+              <label for="shell-input" aria-hidden="true">$</label>
+              <input id="shell-input" type="text" inputmode="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="rango status" aria-label="Command">
+              <button class="btn" type="submit" aria-label="Run">⏎</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────────────────────── 06 start -->
+    <section class="sec start" id="start" data-sec="06" data-name="start" data-name-fr="démarrer">
+      <div class="wrap">
+        <div class="rule"><span class="rule-n">06</span><span class="rule-t" data-i18n="s6.label">start</span><i></i></div>
+        <div class="start-grid">
+          <div class="reveal">
+            <h2 data-i18n="s6.h2">Start with one line.</h2>
+            <div class="cmd big" data-copy="npx rango-app app">
+              <span class="cmd-p" aria-hidden="true">$</span><code>npx rango-app app</code>
+              <button class="btn" type="button" data-copy-btn><span data-i18n="copy">copy</span></button>
+            </div>
+            <ol class="quick">
+              <li><b data-i18n="q1.t">Open a repo.</b> <span data-i18n="q1.p">Paste a GitHub link, which is cloned into <code>~/rango</code>, or pick a folder on your computer.</span></li>
+              <li><b data-i18n="q2.t">Start a session.</b> <span data-i18n="q2.p">Pick Claude Code or Codex and type what you want done.</span></li>
+            </ol>
+            <p class="note"><span data-i18n="s6.shortcut">Add rango to your desktop or app launcher:</span> <code>npx rango-app app --shortcut</code></p>
+          </div>
+          <div class="req reveal">
+            <span class="tag" data-i18n="req.tag">you need</span>
+            <ul>
+              <li><i>✓</i><span data-i18n="req.1">macOS, Linux, or Windows with WSL</span></li>
+              <li><i>✓</i><span data-i18n="req.2">Node.js 22.18 or later, git and python3</span></li>
+              <li><i>✓</i><span data-i18n="req.3">Claude Code or Codex, installed and signed in</span></li>
+              <li><i>✓</i><span data-i18n="req.4">Chrome or Edge for the app window</span></li>
+            </ul>
+            <a class="btn link" href="https://github.com/Tphhhhh/rango" rel="noopener"><span data-i18n="req.gh">Read the source on GitHub</span> ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wordmark" aria-hidden="true"><canvas id="wordmark"></canvas></div>
+    <div class="wrap foot-row">
+      <span>rango · <span data-i18n="foot.mit">MIT license</span></span>
+      <span class="foot-links"><a class="br" href="https://github.com/Tphhhhh/rango" rel="noopener">GitHub</a><a class="br" href="#top" data-i18n="foot.top">back to top</a></span>
+    </div>
+  </footer>
+
+  <div class="statusline" id="statusline" aria-hidden="true">
+    <span class="sl-mode">rango</span>
+    <span class="sl-sec" id="sl-sec">00 rango</span>
+    <span class="sl-fill"></span>
+    <span class="sl-bar" id="sl-bar"></span>
+    <span class="sl-pct" id="sl-pct">0%</span>
+  </div>
+
+  <script src="main.js" defer></script>
+  <script src="demo.js" defer></script>
+</body>
+</html>
