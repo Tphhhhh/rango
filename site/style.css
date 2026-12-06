@@ -286,6 +286,7 @@ h3 + p { margin-top: 6px; }
   .pic { font-size: 11.5px; }
   .topo { font-size: 9.2px; }
   .beats { flex-direction: column; gap: 14px; }
+  .beats ol { flex: none; }   /* in a column, the 40rem basis would become a 640px height */
   .shell-bar span:first-child { display: none; }
   .foot { background-size: 100% 1px; background-position: 0 0; }
 }
