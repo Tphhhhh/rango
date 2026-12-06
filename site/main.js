@@ -1,6 +1,6 @@
 // rango website. No dependency, no build: this file runs as it is.
-// Parts: language (EN/FR), the two rings drawn in characters, the masking line,
-// the demo terminal, the wordmark, the status line. The app demo is in demo.js.
+// Parts: language (EN/FR), the copy buttons, the masking line, the demo terminal.
+// The rope is in rope.js, the app demo in demo.js.
 (() => {
   'use strict';
 
@@ -9,7 +9,6 @@
   const html = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-  const TAU = Math.PI * 2;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const whenFont = (document.fonts && document.fonts.load ? Promise.all([document.fonts.load(`400 12px ${FONT}`), document.fonts.load(`500 12px ${FONT}`)]) : Promise.resolve()).catch(() => {});
@@ -232,207 +231,7 @@
     });
   }
 
-  window.rango = { onLang: (fn) => onLang.push(fn), toggleLang: () => $('#lang').click(), reduced, copyText };
-
-  // ───────────────────────────────────────────── a canvas that draws characters on a grid
-  function grid(canvas, fontSize, onResize) {
-    const ctx = canvas.getContext('2d');
-    const g = { ctx, W: 0, H: 0, cw: 0, ch: 0, cols: 0, rows: 0, fs: 0, visible: false };
-    g.fit = () => {
-      const r = canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      g.W = r.width; g.H = r.height;
-      canvas.width = Math.round(g.W * dpr); canvas.height = Math.round(g.H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.fs = fontSize(g.W);
-      ctx.font = `400 ${g.fs}px ${FONT}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      g.cw = ctx.measureText('M').width; g.ch = Math.round(g.fs * 1.12);
-      g.cols = Math.ceil(g.W / g.cw); g.rows = Math.ceil(g.H / g.ch);
-      onResize?.(g);
-    };
-    new ResizeObserver(() => g.fit()).observe(canvas);
-    new IntersectionObserver(([e]) => { g.visible = e.isIntersecting; }, { rootMargin: '80px' }).observe(canvas);
-    whenFont.then(() => g.fit());
-    g.fit();
-    return g;
-  }
-  // Runs draw(time) at most `fps` times a second, only while the canvas is on screen.
-  function loop(g, fps, draw) {
-    if (reduced) { const once = () => g.W && draw(0); whenFont.then(once); addEventListener('resize', once); once(); return; }
-    let last = 0;
-    const tick = (now) => {
-      requestAnimationFrame(tick);
-      if (!g.visible || document.hidden || !g.W || now - last < 1000 / fps - 2) return;
-      last = now; draw(now);
-    };
-    requestAnimationFrame(tick);
-  }
-  const pointer = { x: -9999, y: -9999, nx: 0, ny: 0 };
-  addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.nx = e.clientX / innerWidth - 0.5; pointer.ny = e.clientY / innerHeight - 0.5; }, { passive: true });
-
-  // ───────────────────────────────────────────── hero: the two rings
-  // The logo, taken literally: two linked rings, ray-marched for each character cell
-  // and shaded with a ramp of characters. A signal runs around one ring, then the other.
-  function initRings() {
-    const canvas = $('#rings');
-    if (!canvas) return;
-    const RAMP = ' .,:;~+=*x%#@', NR = RAMP.length;
-    const R = 1, r = 0.18, DX = 0.55, AL = 0.4, CAM = 6.5;
-    const B = DX + R + r + 0.03, B2 = B * B;
-    const ca = Math.cos(AL), sa = Math.sin(AL);
-    const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
-    const [lx, ly, lz] = norm([-0.52, 0.62, -0.58]);          // toward the lamp
-    const [hx, hy, hz] = norm([lx, ly, lz - 1]);              // halfway between lamp and viewer
-    const TA0 = Math.acos(DX / R), TB0 = Math.PI - TA0;       // where the rings cross, at the top
-    const PERIOD = 9, TAIL = 1.35;
-    const INK = '235,234,230';
-    const AMBER = ['246,173,85', '246,173,85', '248,186,108', '252,211,160'];
-    let unit = 200, cx = 0, cy = 0, yawP = 0, pitchP = 0, t0 = -1;
-
-    const g = grid(canvas, (W) => (W < 860 ? 9.5 : 11.5), (g) => {
-      const wide = innerWidth > 860;
-      unit = wide ? Math.min(g.W * 0.126, g.H * 0.31, 236) : Math.min(g.W / 3.75, g.H / 2.55);
-      cx = wide ? g.W * 0.755 : g.W * 0.5;
-      cy = wide ? g.H * 0.51 : g.H * 0.52;
-    });
-
-    loop(g, 30, (now) => {
-      const { ctx, cw, ch, cols, rows } = g;
-      if (t0 < 0) t0 = now;
-      const t = (now - t0) / 1000;
-      ctx.clearRect(0, 0, g.W, g.H);
-      yawP += (pointer.nx - yawP) * 0.05; pitchP += (pointer.ny - pitchP) * 0.05;
-      const yaw = reduced ? -0.3 : -0.55 + t * 0.19 + yawP * 0.5;
-      const pitch = reduced ? 0.22 : 0.14 + 0.2 * Math.sin(t * 0.31) + pitchP * 0.35;
-      const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-      // object to world: turn around the vertical axis, then tip toward the viewer
-      const m00 = cyw, m02 = syw, m10 = sp * syw, m11 = cp, m12 = -sp * cyw, m20 = -cp * syw, m21 = sp, m22 = cp * cyw;
-      const ox = -CAM * m20, oy = -CAM * m21, oz = -CAM * m22;   // the eye, seen from the rings
-      const s = reduced ? 2.2 : ((t / PERIOD) % 1) * 2 * TAU;
-      const intro = reduced ? 1 : Math.min(1, t / 1.5);
-      let lastStyle = '';
-
-      for (let j = 0; j < rows; j++) {
-        const wy = -((j + 0.5) * ch - cy) / unit;
-        for (let i = 0; i < cols; i++) {
-          const wx = ((i + 0.5) * cw - cx) / unit;
-          const il = 1 / Math.sqrt(wx * wx + wy * wy + CAM * CAM);
-          const dx = wx * il, dy = wy * il, dz = CAM * il;
-          const b = -CAM * dz, disc = b * b - (CAM * CAM - B2);
-          if (disc < 0) continue;                               // misses the sphere around both rings
-          const sq = Math.sqrt(disc), tEnd = -b + sq;
-          let tt = -b - sq;
-          const ex = m00 * dx + m10 * dy + m20 * dz, ey = m11 * dy + m21 * dz, ez = m02 * dx + m12 * dy + m22 * dz;
-          let hit = 0, ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
-          for (let k = 0; k < 46; k++) {
-            const x = ox + tt * ex, y = oy + tt * ey, z = oz + tt * ez;
-            ax = x + DX; ay = ca * y + sa * z; az = -sa * y + ca * z;
-            const qa = Math.sqrt(ax * ax + ay * ay) - R, da = Math.sqrt(qa * qa + az * az) - r;
-            bx = x - DX; by = ca * y - sa * z; bz = sa * y + ca * z;
-            const qb = Math.sqrt(bx * bx + by * by) - R, db = Math.sqrt(qb * qb + bz * bz) - r;
-            const d = da < db ? da : db;
-            if (d < 0.005) { hit = da < db ? 1 : 2; break; }
-            tt += d;
-            if (tt > tEnd) break;
-          }
-          if (!hit) continue;
-          if (intro < 1) { const h = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; if (h - Math.floor(h) > intro) continue; }
-
-          // normal of the ring that was hit, back in world space
-          const px = hit === 1 ? ax : bx, py = hit === 1 ? ay : by, pz = hit === 1 ? az : bz;
-          const len = Math.sqrt(px * px + py * py) || 1e-6, k1 = (1 - R / len) / r;
-          const nlx = px * k1, nly = py * k1, nlz = pz / r;
-          const ny = hit === 1 ? ca * nly - sa * nlz : ca * nly + sa * nlz;
-          const nz = hit === 1 ? sa * nly + ca * nlz : -sa * nly + ca * nlz;
-          const wnx = m00 * nlx + m02 * nz, wny = m10 * nlx + m11 * ny + m12 * nz, wnz = m20 * nlx + m21 * ny + m22 * nz;
-          const diff = Math.max(0, wnx * lx + wny * ly + wnz * lz);
-          const spec = Math.pow(Math.max(0, wnx * hx + wny * hy + wnz * hz), 26);
-          let lum = 0.05 + 0.6 * diff + 0.42 * spec;
-          const near = 1 - (-CAM + tt * dz + B) / (2 * B);        // 1 close to the eye, 0 far
-          let alpha = 0.26 + 0.74 * near;
-
-          // the signal: once around ring 1 from the crossing, then once around ring 2
-          const th = Math.atan2(py, px);
-          let sig = 0;
-          if (hit === 1) {
-            let a = th - TA0; a -= Math.floor(a / TAU) * TAU;
-            const d = s - a; if (d >= 0 && d < TAIL) sig = 1 - d / TAIL;
-          } else {
-            let a = TB0 - th; a -= Math.floor(a / TAU) * TAU;
-            let d = s - TAU - a; if (d < 0) d += 2 * TAU;
-            if (d < TAIL) sig = 1 - d / TAIL;
-          }
-          let style;
-          if (sig > 0.04) {
-            sig *= sig;
-            lum = Math.min(1, lum + sig * 0.45);
-            alpha = Math.max(alpha, 0.5 + 0.5 * sig);
-            style = `rgba(${AMBER[Math.min(3, Math.floor(sig * 4))]},${alpha.toFixed(2)})`;
-          } else style = `rgba(${INK},${(Math.round(alpha * 12) / 12).toFixed(2)})`;
-          if (style !== lastStyle) { ctx.fillStyle = style; lastStyle = style; }
-          ctx.fillText(RAMP[Math.min(NR - 1, 1 + Math.floor(Math.min(1, lum) * (NR - 1.001)))], (i + 0.5) * cw, (j + 0.5) * ch);
-        }
-      }
-    });
-  }
-
-  // ───────────────────────────────────────────── footer: the name, in characters
-  function initWordmark() {
-    const canvas = $('#wordmark');
-    if (!canvas) return;
-    const RAMP = ' .:;+=x%#@', NR = RAMP.length, SS = 3;
-    const off = document.createElement('canvas');
-    const octx = off.getContext('2d', { willReadFrequently: true });
-    let cov = new Float32Array(0);
-
-    const g = grid(canvas, (W) => (W < 700 ? 8 : 11), (g) => {
-      const { W, H, cw, ch } = g;
-      g.cols = Math.floor(W / cw); g.rows = Math.floor(H / ch);
-      off.width = g.cols * SS; off.height = g.rows * SS;
-      octx.setTransform(SS / cw, 0, 0, SS / ch, 0, 0);          // real pixels to supersampled cells
-      let size = 200;
-      const measure = () => { octx.font = `500 ${size}px ${FONT}`; return octx.measureText('rango'); };
-      let m = measure();
-      const box = () => ({ w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent });
-      size *= Math.min((g.cols * cw * 0.985) / box().w, (g.rows * ch * 0.93) / box().h);
-      m = measure();
-      const x = (g.cols * cw - box().w) / 2 + m.actualBoundingBoxLeft, y = (g.rows * ch - box().h) / 2 + m.actualBoundingBoxAscent;
-      octx.fillStyle = octx.strokeStyle = '#fff'; octx.textAlign = 'left'; octx.textBaseline = 'alphabetic';
-      octx.lineWidth = size * (W < 700 ? 0.035 : 0.012); octx.lineJoin = 'round';
-      octx.fillText('rango', x, y); octx.strokeText('rango', x, y);
-      const data = octx.getImageData(0, 0, off.width, off.height).data;
-      cov = new Float32Array(g.cols * g.rows);
-      for (let j = 0; j < g.rows; j++) for (let i = 0; i < g.cols; i++) {
-        let sum = 0;
-        for (let v = 0; v < SS; v++) for (let u = 0; u < SS; u++) sum += data[((j * SS + v) * off.width + i * SS + u) * 4 + 3];
-        cov[j * g.cols + i] = sum / (SS * SS * 255);
-      }
-    });
-
-    loop(g, 24, (now) => {
-      const { ctx, cw, ch, cols, rows } = g;
-      if (cov.length !== cols * rows) return;
-      const t = now / 1000, rect = canvas.getBoundingClientRect();
-      const mx = pointer.x - rect.left, my = pointer.y - rect.top;
-      ctx.clearRect(0, 0, g.W, g.H);
-      let lastStyle = '';
-      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-        const c = cov[j * cols + i];
-        const x = (i + 0.5) * cw, y = (j + 0.5) * ch;
-        const dx = x - mx, dy = y - my, glow = reduced ? 0 : Math.exp(-(dx * dx + dy * dy) / 9000);
-        if (c < 0.04 && glow < 0.12) continue;
-        const wave = reduced ? 0.7 : 0.5 + 0.5 * Math.sin(i * 0.19 + j * 0.37 - t * 1.25);
-        let v, alpha;
-        if (c >= 0.04) { v = Math.min(1, c * (0.62 + 0.38 * wave) + glow * 0.35); alpha = 0.3 + 0.34 * c + 0.36 * glow; }
-        else { const h = Math.sin(i * 12.9898 + j * 78.233 + Math.floor(t * 6)) * 43758.5453; if (h - Math.floor(h) > 0.4) continue; v = glow * 0.3; alpha = glow * 0.55; }
-        const style = `rgba(235,234,230,${(Math.round(alpha * 14) / 14).toFixed(2)})`;
-        if (style !== lastStyle) { ctx.fillStyle = style; lastStyle = style; }
-        ctx.fillText(RAMP[Math.min(NR - 1, 1 + Math.floor(v * (NR - 1.001)))], x, y);
-      }
-    });
-  }
+  window.rango = { onLang: (fn) => onLang.push(fn), toggleLang: () => $('#lang').click(), reduced, copyText, whenFont, FONT };
 
   // ───────────────────────────────────────────── a secret, masked before it leaves
   function initMask() {
@@ -572,39 +371,11 @@
     }, { threshold: 0.4 }).observe($('#shell'));
   }
 
-  // ───────────────────────────────────────────── status line, top bar, reveals
-  function initChrome() {
-    const top = $('#topbar'), secEl = $('#sl-sec'), bar = $('#sl-bar'), pct = $('#sl-pct');
-    const sections = $$('[data-sec]');
-    const CELLS = 22;
-    let queued = false;
-    const update = () => {
-      queued = false;
-      const y = scrollY, max = Math.max(1, html.scrollHeight - innerHeight), p = Math.min(1, Math.max(0, y / max));
-      top.classList.toggle('scrolled', y > 8);
-      let cur = sections[0];
-      for (const s of sections) if (s.getBoundingClientRect().top <= innerHeight * 0.45) cur = s;
-      secEl.textContent = `${cur.dataset.sec} ${(lang === 'fr' && cur.dataset.nameFr) || cur.dataset.name}`;
-      const n = Math.round(p * CELLS);
-      bar.innerHTML = `<b>${'█'.repeat(n)}</b>${'░'.repeat(CELLS - n)}`;
-      pct.textContent = `${Math.round(p * 100)}%`;
-    };
-    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
-    addEventListener('scroll', ask, { passive: true });
-    addEventListener('resize', ask);
-    onLang.push(update);
-    update();
-
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); }
-    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
-    for (const el of $$('.reveal')) io.observe(el);
-  }
+  // the top bar gets its line once the page has moved under it
+  const bar = $('#topbar');
+  if (bar) { const onScroll = () => bar.classList.toggle('scrolled', scrollY > 8); addEventListener('scroll', onScroll, { passive: true }); onScroll(); }
 
   applyLang();
-  initChrome();
-  initRings();
   initMask();
   initShell();
-  initWordmark();
 })();
