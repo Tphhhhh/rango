@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Cloudflare Pages serves this page, with a 404 status, for every address that is not a file.
+       Without it, every address answers with the home page. Paths start with "/" because this page
+       is served at any depth. -->
+  <title>rango · page not found</title>
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d0d0c">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    /* Both languages are in the page. Only the one in <html lang> shows. */
+    html[lang="en"] [data-l="fr"], html[lang="fr"] [data-l="en"] { display: none; }
+    .missing { padding-right: 0; }   /* no rope on this page, so the text takes the whole width */
+    .missing .btn { margin-top: 36px; }
+    .top .top-right { margin-left: auto; }
+  </style>
+  <script>
+    // Same choice as the home page: the FR/EN button if it was used, else the browser's language.
+    (function () {
+      var d = document.documentElement, l = null;
+      try { l = localStorage.getItem('rango-lang'); } catch (e) {}
+      if (l !== 'fr' && l !== 'en') l = (navigator.language || '').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en';
+      d.lang = l;
+      if (l === 'fr') document.title = 'rango · page introuvable';
+    })();
+  </script>
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="/" aria-label="rango">
+        <svg viewBox="15 26 70 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5.5"><circle cx="39" cy="50" r="20"/><circle cx="61" cy="50" r="20"/></g></svg>
+        <span>rango</span>
+      </a>
+      <div class="top-right">
+        <a class="gh" href="https://github.com/Tphhhhh/rango" rel="noopener">GitHub ↗</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero doc missing">
+        <h1><span data-l="en">This page does not exist.</span><span data-l="fr" lang="fr">Cette page n’existe pas.</span></h1>
+        <p class="lede"><span data-l="en">Check the address for a typo.</span><span data-l="fr" lang="fr">Vérifie l’adresse, elle contient peut-être une faute de frappe.</span></p>
+        <a class="btn link" href="/"><span data-l="en">Go to the home page</span><span data-l="fr" lang="fr">Aller à la page d’accueil</span></a>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

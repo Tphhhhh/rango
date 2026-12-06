@@ -1,0 +1,46 @@
+# rango
+
+> rango is a free, open-source workspace for teams that code with AI agents (Claude Code and Codex). Everyone keeps their own agent and their own account, and each agent knows what the rest of the team is doing. When a teammate changes a file the whole team depends on, such as an API schema or a data format, every other agent hears about it on its next prompt, before anything is pushed.
+
+rango is a local app and a command-line tool. It is published on npm as `rango-app`. The command is `rango`, and `hm` is a short alias for it. It is unrelated to the film Rango, to Rango Exchange, and to the `rango` package on npm (RangoJS).
+
+## What it does
+
+- It is an app to work with coding agents. You paste a GitHub link to open a repo, start Claude Code or Codex sessions, and approve risky commands with one click. Worktrees, a terminal and a Git panel are built in.
+- It gives the team one view of who is working on what, which shared files changed (with the diff), and a brief the whole team can edit.
+- It gives each agent the team's context. Claude Code gets it through hooks, and both Claude Code and Codex can query it through an MCP server.
+- The files a team depends on are called contracts. When one changes on a teammate's computer, every other agent is told.
+
+## How it runs
+
+- rango is free and open source, under the MIT license.
+- It has no server of its own. A small hub runs on one teammate's computer and relays the team's context.
+- It needs no API key. It drives the `claude` and `codex` commands each person is already signed in to, so one teammate can use Claude Code and another Codex.
+- It runs on macOS, Linux, and Windows with WSL. It needs Node.js 22.18 or later, and Chrome or Edge for the app window.
+- A teammate on another network can join through Tailscale Funnel. Only the host needs Tailscale.
+
+## What is shared
+
+- Shared with the team are the GitHub username, the title of each session (the first line of its first message, with secrets masked), the branch, the changed files, the commits, and the diffs of contract files.
+- The rest of the messages, the transcripts, `.env` files and keys are never shared.
+- API keys, tokens and private keys are removed on the user's computer before anything is sent.
+- Only sessions started from the rango app are shared. `rango pause` stops sharing and `rango resume` restarts it.
+
+## Install
+
+```
+npx rango-app app
+```
+
+On a computer without Node.js, this line installs it first.
+
+```
+curl -fsSL https://cdn.jsdelivr.net/npm/rango-app/scripts/rango.sh | sh
+```
+
+## Links
+
+- [README](https://raw.githubusercontent.com/Tphhhhh/rango/main/README.md): requirements, quick start, team setup, what is shared, and every command
+- [Website](https://getrango.pages.dev/): what rango does, with a live demo of the app and of the terminal
+- [Source code](https://github.com/Tphhhhh/rango)
+- [npm package](https://www.npmjs.com/package/rango-app)

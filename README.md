@@ -136,6 +136,11 @@ To look at it, run `python3 -m http.server --directory site` and open
 http://localhost:8000. It is online at https://getrango.pages.dev; to publish a
 new version, run `npx wrangler pages deploy site --project-name getrango --branch main`.
 
+The site's address is written in four files in `site/`, which are `index.html`
+(canonical link and structured data), `robots.txt`, `sitemap.xml` and `llms.txt`.
+Change all four if the site moves. When the text of the page changes, update the
+date in `sitemap.xml` and the matching facts in `llms.txt`.
+
 ## License
 
 [MIT](LICENSE). rango was previously called harness-multi (npm package

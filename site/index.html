@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>rango · shared context for coding agents</title>
   <meta name="description" content="rango is a free, open-source workspace for teams that code with Claude Code and Codex. It runs on your computers, with no API key and your own account.">
+  <link rel="canonical" href="https://getrango.pages.dev/">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0d0d0c">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://getrango.pages.dev/">
   <meta property="og:title" content="rango · shared context for coding agents">
   <meta property="og:description" content="A free, open-source workspace for teams that code with Claude Code and Codex. It runs on your computers, with no API key and your own account.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -15,6 +17,25 @@
   <link rel="preload" href="fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="demo.css">
+  <!-- The same facts as the page, for search engines and AI assistants. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "rango",
+    "alternateName": "rango-app",
+    "description": "rango is a free, open-source workspace for teams that code with Claude Code and Codex. Everyone keeps their own agent and their own account, and each agent knows what the rest of the team is doing.",
+    "url": "https://getrango.pages.dev/",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS, Linux, Windows (WSL)",
+    "softwareRequirements": "Node.js 22.18 or later",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "license": "https://github.com/Tphhhhh/rango/blob/main/LICENSE",
+    "downloadUrl": "https://www.npmjs.com/package/rango-app",
+    "sameAs": ["https://github.com/Tphhhhh/rango", "https://www.npmjs.com/package/rango-app"]
+  }
+  </script>
   <script>
     // Before first paint: mark that scripts run, and pick the language (the FR/EN button, else the browser's).
     (function () {
