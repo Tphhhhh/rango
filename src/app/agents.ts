@@ -64,6 +64,9 @@ export function findAgent(name: AgentName): string | null {
   return null;
 }
 
+// Just installed one (rango setup): look again now, not in 20 s.
+export function forgetAgentMisses() { lastMiss.clear(); lastShell = 0; }
+
 // Command and environment to run an agent: its own folder and node's on PATH
 // (npm-installed agents start with `#!/usr/bin/env node`).
 export function agentCommand(name: AgentName, env: NodeJS.ProcessEnv): { cmd: string; env: NodeJS.ProcessEnv } {

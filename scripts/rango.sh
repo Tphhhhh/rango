@@ -1,14 +1,16 @@
 #!/bin/sh
-# rango: join a team from one line, even on a computer without Node.js.
-#   curl -fsSL https://cdn.jsdelivr.net/npm/rango-app@<version>/scripts/join.sh | sh -s -- hm1.…
+# rango from one line, even on a computer without Node.js.
+#   curl -fsSL https://cdn.jsdelivr.net/npm/rango-app/scripts/rango.sh | sh                          the app
+#   curl -fsSL https://cdn.jsdelivr.net/npm/rango-app@<version>/scripts/rango.sh | sh -s -- hm1.…   join a team
 # Node.js missing or too old: the official build from nodejs.org, checked against
 # its published SHA-256, goes in ~/.local/share/rango/node (no sudo, nothing
-# else touched). Then `npx rango-app@latest join`, which asks before sharing.
+# else touched). Then `npx rango-app@latest app` (or `join`, which asks before
+# sharing): it checks the rest (git, Claude Code, GitHub CLI) and installs what is missing.
 set -eu
 
-inv="${1:-}"
-case "$inv" in
-  hm1.*) ;;
+case "${1:-}" in
+  "") set -- app ;;
+  hm1.*) set -- join "$1" ;;
   *) echo "rango: il manque l'invitation (la ligne hm1.… envoyée par l'hôte)." >&2; exit 2 ;;
 esac
 
@@ -23,7 +25,7 @@ if [ -x "$dir/bin/node" ] && recent "$dir/bin/node"; then
 elif command -v node >/dev/null 2>&1 && recent node && command -v npx >/dev/null 2>&1; then
   :
 else
-  case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) say "système non pris en charge : $(uname -s). Installe Node.js (https://nodejs.org), puis : npx rango-app@latest join $inv" >&2; exit 1 ;; esac
+  case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) say "système non pris en charge : $(uname -s). Installe Node.js (https://nodejs.org), puis : npx rango-app@latest $*" >&2; exit 1 ;; esac
   case "$(uname -m)" in x86_64 | amd64) arch=x64 ;; arm64 | aarch64) arch=arm64 ;; *) say "processeur non pris en charge : $(uname -m). Installe Node.js (https://nodejs.org), puis relance cette ligne." >&2; exit 1 ;; esac
   base="${HM_NODE_DIST:-https://nodejs.org/dist/latest-v24.x}"
   sums=$(curl -fsSL "$base/SHASUMS256.txt") || { say "impossible de joindre nodejs.org pour installer Node.js." >&2; exit 1; }
@@ -44,6 +46,6 @@ else
 fi
 export PATH
 
-# Piped into sh, stdin is this script: give the join its terminal back for its questions.
-if (exec </dev/tty) 2>/dev/null; then exec npx --yes rango-app@latest join "$inv" </dev/tty; fi
-exec npx --yes rango-app@latest join "$inv"
+# Piped into sh, stdin is this script: give rango its terminal back for its questions.
+if (exec </dev/tty) 2>/dev/null; then exec npx --yes rango-app@latest "$@" </dev/tty; fi
+exec npx --yes rango-app@latest "$@"

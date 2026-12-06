@@ -91,7 +91,7 @@ test('host joins, invites a teammate, both enrolled', async () => {
   assert.equal(inv.code, 0, inv.err);
   const line = inv.out.match(/join (hm1\.\S+)/)![1];
   // The line to paste works without Node.js: this version's join script, then the same invitation.
-  assert.match(inv.out, new RegExp(`curl -fsSL https://cdn\\.jsdelivr\\.net/npm/rango-app@${VERSION.replace(/\./g, '\\.')}/scripts/join\\.sh \\| sh -s -- ${line}`));
+  assert.match(inv.out, new RegExp(`curl -fsSL https://cdn\\.jsdelivr\\.net/npm/rango-app@${VERSION.replace(/\./g, '\\.')}/scripts/rango\\.sh \\| sh -s -- ${line}`));
   const jb = await hm(B, ['join', line, '--yes', '--no-clients']);
   assert.equal(jb.code, 0, jb.err);
   const again = await hm(B, ['join', line, '--yes', '--no-clients']);

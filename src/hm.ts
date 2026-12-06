@@ -44,7 +44,7 @@ const { values: opt, positionals: pos } = parseArgs({
     yes: { type: 'boolean' }, 'no-clients': { type: 'boolean' }, 'invite-stdin': { type: 'boolean' }, remote: { type: 'string' }, 'print-config': { type: 'boolean' }, rejoin: { type: 'boolean' },
     ttl: { type: 'string' }, scope: { type: 'string' }, json: { type: 'boolean' }, list: { type: 'boolean' }, select: { type: 'string' }, add: { type: 'string' },
     session: { type: 'string' }, state: { type: 'string' }, agent: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
-    lang: { type: 'string' }, verbose: { type: 'boolean' }, demo: { type: 'boolean' }, 'no-browser': { type: 'boolean' }, serve: { type: 'boolean' }, shortcut: { type: 'boolean' }, foreground: { type: 'boolean' }, restart: { type: 'boolean' }, 'no-app': { type: 'boolean' },
+    lang: { type: 'string' }, verbose: { type: 'boolean' }, demo: { type: 'boolean' }, 'no-browser': { type: 'boolean' }, serve: { type: 'boolean' }, shortcut: { type: 'boolean' }, foreground: { type: 'boolean' }, restart: { type: 'boolean' }, 'no-app': { type: 'boolean' }, 'no-setup': { type: 'boolean' },
   },
 });
 
@@ -78,8 +78,14 @@ async function confirmYes(question: string): Promise<boolean> {
 
 // The line a teammate pastes: works without Node.js (the script installs it), then
 // joins. The script comes from this version's npm package, so it cannot change under them.
-const joinScriptUrl = () => `https://cdn.jsdelivr.net/npm/rango-app@${VERSION}/scripts/join.sh`;
+const joinScriptUrl = () => `https://cdn.jsdelivr.net/npm/rango-app@${VERSION}/scripts/rango.sh`;
 const joinLine = (inv: string) => `curl -fsSL ${joinScriptUrl()} | sh -s -- ${inv}`;
+
+// What rango needs besides Node.js (git, an agent signed in, GitHub CLI), checked
+// from a terminal and installed after one question (client/setup.ts).
+const cliFr = () => String(opt.lang ?? process.env.LANG ?? '').toLowerCase().startsWith('fr');
+const interactive = () => !!process.stdin.isTTY && !!process.stdout.isTTY;
+const setupIo = () => ({ fr: cliFr(), ask: confirmYes, out, err });
 
 const HELP = `rango ${VERSION} (or hm, for short): shared team context for coding agents (Claude Code, Codex)
 
@@ -91,7 +97,8 @@ Member:  rango join <invitation> [--yes] [--no-clients] [--scope user|local] [--
          rango brief set <file|-> | rango brief show
          rango status [--json] | rango doctor [--json] | rango whoami
          rango card preview | rango card publish | rango pause | rango resume
-         rango app [--shortcut|--restart]                         the app in its own window (desktop shortcut)
+         rango setup                                              check git, python3, Claude Code or Codex, GitHub CLI; install what is missing
+         rango app [--shortcut|--restart|--no-setup]              the app in its own window (desktop shortcut); checks the tools first
          rango open [--demo] [--port N] [--no-browser]           the app in a browser tab
 Agents:  rango hook <session-start|user-prompt-submit|stop|session-end>   (called by Claude Code)
          rango mcp                                        (stdio MCP bridge, Claude Code and Codex)
@@ -135,6 +142,7 @@ async function main(): Promise<number> {
     case 'uninstall': return uninstall();
     case 'open': return openCmd();
     case 'app': return appCmd();
+    case 'setup': return setupCmd();
     default: throw new CliError('HM_BAD_USAGE', `unknown command ${cmd}`, { exit: 2, next: 'rango --help' });
   }
 }
@@ -158,6 +166,8 @@ async function joinCmd(arg: string | undefined): Promise<number> {
   try { inv = decodeInvite(raw); } catch (e: any) { throw new CliError('HM_INVITE_INVALID', e.message.replace(/^HM_INVITE_INVALID: /, ''), { exit: 2, next: 'copy the whole line from the host' }); }
   let info = repoInfo(process.cwd());
   const remoteName = (opt.remote as string) ?? 'origin';
+  // git first: the clone needs it (python3 comes along, for the built-in terminal).
+  if (interactive()) { const { setup } = await import('./client/setup.ts'); await setup(['system'], setupIo(), { remember: true }); }
   // GitHub, asked for explicitly in a terminal: the team repo comes from there (a
   // private one needs your account) and your work goes back there.
   if (inv.r?.startsWith('github.com/') && process.stdin.isTTY && process.stdout.isTTY && !ghLoggedIn()) await connectGithub(inv.r);
@@ -248,12 +258,9 @@ async function joinCmd(arg: string | undefined): Promise<number> {
   out('');
   out(fr ? 'Partage actif. Redémarre les sessions Claude Code déjà ouvertes dans ce dossier.' : 'Sharing is on. Restart Claude Code sessions already open in this folder.');
   if (m.isHost) out(fr ? 'Ensuite : rango init, commit et push de .harness/contracts, rango brief set <fichier>, rango invite <prénom>' : 'Next: rango init, commit and push .harness/contracts, rango brief set <file>, rango invite <name>');
-  // From a terminal: say what is missing to start, then open the app on this repo.
+  // From a terminal: open the app on this repo (it first installs an agent if there is none).
   if (process.stdout.isTTY && !opt['no-app'] && !opt['print-config']) {
-    const { findAgent } = await import('./app/agents.ts');
-    const agents = (['claude', 'codex'] as const).filter((a) => findAgent(a)).map((a) => (a === 'claude' ? 'Claude Code' : 'Codex'));
     out('');
-    out(agents.length ? `✓ ${agents.join(fr ? ' et ' : ' and ')}` : fr ? '✗ Ni Claude Code ni Codex trouvé : npm i -g @anthropic-ai/claude-code, puis lance claude une fois pour te connecter.' : '✗ Neither Claude Code nor Codex found: npm i -g @anthropic-ai/claude-code, then run claude once to sign in.');
     out(fr ? 'Ouverture de l’app…' : 'Opening the app…');
     await appCmd();
   }
@@ -265,15 +272,19 @@ async function connectGithub(repo: string) {
   out('');
   out(fr ? `GitHub : le repo de l'équipe (${repo}) est sur GitHub. Connecte ton compte pour le récupérer s'il est privé, et pour pousser ton travail.`
     : `GitHub: the team repo (${repo}) is on GitHub. Connect your account to get it if it is private, and to push your work.`);
-  if (!(await confirmYes(fr ? 'Se connecter à GitHub maintenant ? [O/n] ' : 'Connect GitHub now? [Y/n] '))) { out(fr ? 'Plus tard : gh auth login, puis la même ligne.' : 'Later: gh auth login, then the same line.'); return; }
+  // Asked here, with the reason: the app opening at the end does not ask again.
+  const { rememberDeclined } = await import('./client/setup.ts');
+  if (!(await confirmYes(fr ? 'Se connecter à GitHub maintenant ? [O/n] ' : 'Connect GitHub now? [Y/n] '))) { rememberDeclined(['gh']); out(fr ? 'Plus tard : gh auth login, puis la même ligne.' : 'Later: gh auth login, then the same line.'); return; }
   let gh = ghPath();
   if (!gh) {
     out(fr ? "GitHub CLI (gh) n'est pas installé : je le télécharge depuis github.com/cli/cli, rien que dans ton dossier…" : 'GitHub CLI (gh) is not installed: downloading it from github.com/cli/cli, into your folder only…');
     try { gh = await installGh(); out(`✓ gh · ${gh.replace(homedir(), '~')}`); }
-    catch (e: any) { err(`${fr ? 'gh pas installé' : 'gh not installed'} : ${e?.message ?? e}`); out(fr ? 'Installe-le (https://cli.github.com), lance gh auth login, puis la même ligne.' : 'Install it (https://cli.github.com), run gh auth login, then the same line.'); return; }
+    catch (e: any) { rememberDeclined(['gh']); err(`${fr ? 'gh pas installé' : 'gh not installed'} : ${e?.message ?? e}`); out(fr ? 'Installe-le (https://cli.github.com), lance gh auth login, puis la même ligne.' : 'Install it (https://cli.github.com), run gh auth login, then the same line.'); return; }
   }
   out(fr ? "GitHub s'ouvre dans ton navigateur : entre le code affiché ici, puis autorise GitHub CLI." : 'GitHub opens in your browser: enter the code shown here, then authorize GitHub CLI.');
-  out(ghLogin(gh) ? (fr ? '✓ GitHub connecté' : '✓ GitHub connected') : (fr ? "GitHub pas connecté : on continue (un repo privé ne pourra pas être récupéré)." : 'GitHub not connected: going on (a private repo cannot be fetched).'));
+  const ok = ghLogin(gh);
+  if (!ok) rememberDeclined(['gh']);
+  out(ok ? (fr ? '✓ GitHub connecté' : '✓ GitHub connected') : (fr ? "GitHub pas connecté : on continue (un repo privé ne pourra pas être récupéré)." : 'GitHub not connected: going on (a private repo cannot be fetched).'));
   out('');
 }
 
@@ -360,7 +371,7 @@ async function invite(name: string | undefined): Promise<number> {
   const lanUrl = ip ? `https://${ip}:${new URL(c.m.hubUrl).port || 443}` : c.m.hubUrl;
   const line = encodeInvite({ u: exposed?.url ?? lanUrl, f: c.m.fingerprint, t: r.invite, n: name, r: c.m.remote });
   const h = Math.round(r.expiresInSec / 3600 * 10) / 10;
-  out(fr ? `Invitation pour ${name}, usage unique, valable ${h} h. À coller dans un terminal (Mac, Linux, WSL) : Node.js est installé s'il manque, puis GitHub est demandé.` : `Invitation for ${name}, single use, valid ${h} h. Paste in a terminal (Mac, Linux, WSL): Node.js is installed if missing, then GitHub is asked for.`);
+  out(fr ? `Invitation pour ${name}, usage unique, valable ${h} h. À coller dans un terminal (Mac, Linux, WSL). Ce qui manque s'installe, Node.js et Claude Code compris, et GitHub est demandé.` : `Invitation for ${name}, single use, valid ${h} h. Paste in a terminal (Mac, Linux, WSL). What is missing gets installed, Node.js and Claude Code included, and GitHub is asked for.`);
   out('');
   out(joinLine(line));
   out('');
@@ -609,6 +620,12 @@ async function appCmd(): Promise<number> {
   mkdirSync(join(stateDir(), 'app'), { recursive: true });
   writeFileSync(join(stateDir(), 'node'), process.execPath + '\n');
   if (opt.shortcut) { out(createShortcut()); return 0; }
+  // From a terminal (npx rango-app app): install what is missing before the window opens.
+  // Not from the desktop shortcut (--foreground), where nobody can answer.
+  if (!opt.foreground && !opt['no-setup'] && interactive()) {
+    const { setup } = await import('./client/setup.ts');
+    await setup(['system', 'agent', 'gh'], setupIo(), { remember: true });
+  }
   let srv = await runningAppServer(!!opt.restart);
   if (!srv && opt.foreground) {
     // Shortcut launch: keep this process as the server (its console stays minimized).
@@ -630,6 +647,17 @@ async function appCmd(): Promise<number> {
   out(`rango: ${srv.url}`);
   if (!opt['no-browser']) await openAppWindow(srv.url);
   return 0;
+}
+
+// rango setup: in a terminal, the same check and install as rango app, even after a
+// no; elsewhere (a script), only the list of what is missing, exit 1 if anything is.
+async function setupCmd(): Promise<number> {
+  const { setup, findNeeds, needLabel } = await import('./client/setup.ts');
+  if (interactive()) return (await setup(['system', 'agent', 'gh'], setupIo(), { sayReady: true })) ? 0 : 1;
+  const needs = findNeeds(['system', 'agent', 'gh']);
+  for (const n of needs) out(`✗ ${needLabel(n, cliFr())}`);
+  if (!needs.length) out(cliFr() ? '✓ Tout est prêt.' : '✓ All set.');
+  return needs.length ? 1 : 0;
 }
 
 function isWsl() { try { return readFileSync('/proc/sys/kernel/osrelease', 'utf8').toLowerCase().includes('microsoft'); } catch { return false; } }

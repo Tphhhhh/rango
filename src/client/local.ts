@@ -24,7 +24,7 @@ export function ourDir(base: string): string {
 }
 export const configDir = () => process.env.HM_CONFIG_DIR ?? ourDir(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'));
 export const stateDir = () => process.env.HM_STATE_DIR ?? ourDir(process.env.XDG_STATE_HOME ?? join(homedir(), '.local', 'state'));
-// Hubs, the installed app, the helpers it downloads (gh, Node.js for join.sh).
+// Hubs, the installed app, the helpers it downloads (gh, Node.js for scripts/rango.sh).
 export const dataDir = () => ourDir(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'));
 
 // Ports of the hubs this computer runs (teams created from the app, see app/teams.ts).

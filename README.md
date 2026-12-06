@@ -22,14 +22,24 @@ it on its next prompt, before anything is pushed.
 ## Requirements
 
 - macOS, Linux, or Windows with WSL
-- Node.js 22.18 or later, git, and python3 (for the built-in terminal)
-- Claude Code or Codex, installed and signed in
+- Node.js 22.18 or later. Without it, use the second line of the quick start, which installs it.
 - Chrome or Edge for the app window. Any browser works with `rango open`.
+
+Nothing else to install beforehand. When the app starts, rango checks the rest
+and, after one question, installs what is missing. That is git and python3 (for
+the built-in terminal), Claude Code (or Codex, if you already use it) and GitHub
+CLI, each signed in to your account. `npx rango-app setup` checks again.
 
 ## Quick start
 
 ```bash
 npx rango-app app
+```
+
+No Node.js on this computer? This line installs it in your folder, then does the same:
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/npm/rango-app/scripts/rango.sh | sh
 ```
 
 1. **Open a repo.** Paste a GitHub link, which is cloned into `~/rango`, or pick a
@@ -52,9 +62,9 @@ The app switches between light and dark mode, and between English and French
    so keep the app open.
 2. **Invite people.** Type a teammate's GitHub username and click **Invite**. Send
    them the line it gives you.
-3. **They paste the line in a terminal.** It installs what is missing (even
-   Node.js), connects GitHub, clones the repo, shows what will be shared, and asks
-   for their consent.
+3. **They paste the line in a terminal.** It installs what is missing (Node.js,
+   git, Claude Code, GitHub CLI), connects GitHub, clones the repo, shows what will
+   be shared, and asks for their consent.
 
 **Teammate on another network?** Tick **From anywhere** before inviting. The
 invitation then goes through [Tailscale Funnel](https://tailscale.com/kb/1223/funnel).
@@ -88,6 +98,7 @@ network access.
 | Command | What it does |
 | --- | --- |
 | `rango app` | Open the app in its own window |
+| `rango setup` | Check the tools rango needs and install what is missing |
 | `rango open` | Open the app in a browser tab (`--demo` adds a made-up team) |
 | `rango status` | Show what the team is doing |
 | `rango doctor` | Check what is broken on this computer |

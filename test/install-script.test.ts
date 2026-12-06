@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { ghAsset } from '../src/client/github-login.ts';
 
-const script = resolve(import.meta.dirname, '..', 'scripts', 'join.sh');
+const script = resolve(import.meta.dirname, '..', 'scripts', 'rango.sh');
 const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
 const os = process.platform === 'darwin' ? 'darwin' : 'linux';
 
@@ -52,6 +52,18 @@ test('join script: Node.js recent enough already there, straight to npx join', (
     assert.equal(r.status, 0, r.stderr);
     assert.equal(readFileSync(record, 'utf8').trim(), '--yes rango-app@latest join hm1.abc');
     assert.doesNotMatch(r.stdout, /installe/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('install script: no argument opens the app, through the Node.js it installed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hm-joinsh-'));
+  try {
+    const tools = toolsDir(root);
+    const record = join(root, 'npx-args');
+    const r = run(root, { PATH: tools, HM_NODE_DIST: nodeDist(root, record) });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.match(r.stdout, /✓ Node\.js v24\.0\.0 dans ~\/\.local\/share\/rango\/node/);
+    assert.equal(readFileSync(record, 'utf8').trim(), '--yes rango-app@latest app');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

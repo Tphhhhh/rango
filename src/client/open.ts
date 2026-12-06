@@ -434,7 +434,7 @@ export async function startUi(src: OpenSource, port = 7490) {
         ]);
         // The line that also installs Node.js if needed; the npx one for teammates who have it.
         const npxLine = r.out.match(/npx rango-app(?:@latest)? join hm1\.[\w-]+/)?.[0];
-        const line = r.out.match(/curl -fsSL \S+\/scripts\/join\.sh \| sh -s -- hm1\.[\w-]+/)?.[0] ?? npxLine;
+        const line = r.out.match(/curl -fsSL \S+\/scripts\/rango\.sh \| sh -s -- hm1\.[\w-]+/)?.[0] ?? npxLine;
         if (r.code !== 0 || !line) throw new ApiError(400, (r.out.match(/HM_[A-Z_]+/) ?? ['HM_INVITE_FAILED'])[0], r.out.trim().split('\n').slice(-2).join(' '));
         const unverified = r.out.match(/HM_FUNNEL_UNVERIFIED (https:\/\/\S+)/);
         return json(res, 200, { line, npxLine: npxLine !== line ? npxLine : undefined, remote: !!b.remote, unverified: !!unverified, funnelUrl: unverified?.[1], repo, repoUrl: full ? `https://github.com/${full}/settings/access` : null });
