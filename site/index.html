@@ -315,15 +315,20 @@ anywhere, via funnel       └────────────────�
             <li class="item"><span class="hang">2</span><h3 data-i18n="q2.t">Start a session.</h3><p data-i18n="q2.p">Pick Claude Code or Codex and type what you want done.</p></li>
           </ol>
           <p class="note"><span data-i18n="s6.shortcut">Add rango to your desktop or app launcher:</span> <code>npx rango-app app --shortcut</code></p>
+          <p class="note nonode" data-i18n="s6.nonode">No Node.js on your computer? This line installs it, then opens rango.</p>
+          <div class="cmd flat wrap" data-copy="curl -fsSL https://getrango.pages.dev/install | sh">
+            <span class="cmd-p" aria-hidden="true">$</span><code>curl -fsSL https://getrango.pages.dev/install | sh</code>
+            <button class="btn" type="button" data-copy-btn><span data-i18n="copy">copy</span></button>
+          </div>
 
           <div class="req">
             <span class="tag" data-i18n="req.tag">you need</span>
             <ul>
               <li><i>✓</i><span data-i18n="req.1">macOS, Linux, or Windows with WSL</span></li>
-              <li><i>✓</i><span data-i18n="req.2">Node.js 22.18 or later, git and python3</span></li>
-              <li><i>✓</i><span data-i18n="req.3">Claude Code or Codex, installed and signed in</span></li>
+              <li><i>✓</i><span data-i18n="req.2">A Claude or ChatGPT account</span></li>
               <li><i>✓</i><span data-i18n="req.4">Chrome or Edge for the app window</span></li>
             </ul>
+            <p class="note" data-i18n="req.auto">Node.js, git, Claude Code and GitHub CLI install themselves if they are missing.</p>
             <a class="btn link" href="https://github.com/Tphhhhh/rango" rel="noopener"><span data-i18n="req.gh">Read the source on GitHub</span> ↗</a>
           </div>
         </div>
