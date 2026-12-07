@@ -83,7 +83,9 @@ export async function applyUpdate(): Promise<{ pulled: number }> {
   const npm = join(dirname(process.execPath), 'npm');
   const path = `${dirname(process.execPath)}:${process.env.PATH ?? ''}`;
   if (/^package(-lock)?\.json$/m.test(changed) || !existsSync(join(ROOT, 'node_modules'))) {
-    await run(existsSync(npm) ? npm : 'npm', ['install', '--no-audit', '--no-fund'], 600_000, { PATH: path });
+    // --no-save: npm must not rewrite package-lock.json (it reorders keys), or the checkout
+    // is left modified and the next pull that touches the file is refused.
+    await run(existsSync(npm) ? npm : 'npm', ['install', '--no-audit', '--no-fund', '--no-save'], 600_000, { PATH: path });
   }
   await run(process.execPath, [join(ROOT, 'scripts', 'build.mjs')], 180_000, { PATH: path });
   lastLocal = 0;
