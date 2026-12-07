@@ -14,7 +14,7 @@ const T = FR ? {
   joinNote: 'Partagé avec l’équipe : ton pseudo GitHub, le titre de chaque session (1re ligne du 1er message, secrets masqués), branche, fichiers modifiés, commits, diffs des contrats (secrets masqués). Jamais : le reste de tes messages, transcripts, .env.',
   contracts: 'Contrats en cours', noContracts: 'Aucun contrat modifié.', people: 'En ce moment', nobody: 'Personne d’autre pour l’instant.',
   brief: 'Brief', briefPh: 'Objectifs, conventions, qui fait quoi…', save: 'Enregistrer', saved: 'Enregistré', briefBy: (who, when) => `Modifié par ${who}${when ? ` ${when}` : ''}`, briefMe: 'toi', justNow: 'à l’instant', agoLong: (a) => `il y a ${a}`, briefVersion: (v, d) => `Version ${v}${d ? ` · ${d}` : ''}`, invite: 'Inviter', invitePh: 'Pseudo GitHub',
-  copy: 'Copier', copied: 'Copié', inviteNote: 'À coller dans un terminal (Mac, Linux, WSL). Ce qui manque s’installe, Node.js et Claude Code compris, puis la connexion à GitHub est proposée. Usage unique, 2 h.', copyNpx: 'Copier la version npx (Node.js déjà installé)', addRepo: 'Ajouter au repo', addRepoHint: 'Repo privé : son compte GitHub est ajouté au repo, et sa ligne accepte l’invitation GitHub toute seule.', repoInvited: (l) => `${l} ajouté au repo GitHub.`, repoFailed: (l) => `${l} n’a pas pu être ajouté au repo privé : sans ça, son clone échoue.`, repoPrivate: 'Repo privé : il faut aussi l’ajouter au repo sur GitHub.', repoAccessBtn: 'Ajouter sur GitHub', seeDiff: 'Voir le diff',
+  copy: 'Copier', copied: 'Copié', inviteNote: 'À coller dans un terminal (Mac, Linux, WSL). Usage unique, 2 h.', copyNpx: 'Copier en npx', addRepo: 'Ajouter au repo', addRepoHint: 'Repo privé : son compte GitHub est ajouté au repo, et sa ligne accepte l’invitation GitHub toute seule.', repoInvited: (l) => `${l} ajouté au repo.`, repoFailed: (l) => `Impossible d’ajouter ${l} au repo.`, repoPrivate: 'Repo privé, à ajouter aussi sur GitHub.', repoAccessBtn: 'Ajouter sur GitHub', seeDiff: 'Voir le diff',
   states: { working: 'travaille', waiting: 'en attente', inactive: 'inactive', ended: 'terminée', idle: 'prête', running: 'travaille', permission: 'attend ton accord', error: 'erreur', unread: 'terminée, pas encore ouverte' },
   ago: (m) => (m < 1 ? 'maintenant' : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} j`),
   connected: 'équipe connectée', offline: 'hub injoignable', noAgent: (a) => `${a} n’est pas installé`, noProjects: 'Aucun projet. Ouvre un repo.',
@@ -63,8 +63,8 @@ const T = FR ? {
   createTeam: 'Créer l’équipe', createTeamTitle: 'Créer une équipe', creating: 'Création…', teamNamePh: 'Nom de l’équipe', teamCreated: 'Équipe créée. Invite tes coéquipiers.',
   createNote: 'Ton ordinateur héberge l’équipe : garde l’app ouverte. Ensuite, invite tes coéquipiers juste ici, sur le même Wi-Fi ou à distance avec Tailscale.',
   remote: 'À distance', remoteHint: 'La ligne marche depuis n’importe où : ton hub passe par Tailscale Funnel. Tailscale sur ce PC seulement, rien à installer de son côté.', inviting: 'Préparation…',
-  funnelUnverified: 'L’adresse Funnel ne répond pas encore : la première fois, elle peut mettre quelques minutes à exister. L’app revérifie toute seule. Si la ligne affiche HM_HUB_UNREACHABLE, il suffit de la relancer un peu plus tard.',
-  funnelOk: 'L’adresse Funnel répond : la ligne marche depuis n’importe où.',
+  funnelUnverified: 'La ligne ne marche pas encore. La première fois, ça peut prendre quelques minutes.',
+  funnelOk: 'La ligne marche depuis n’importe où.',
   funnelWrong: 'L’adresse Funnel répond avec un autre certificat que celui du hub : regarde tailscale serve status sur ce PC.',
   members: 'Membres', host: 'hôte', revoke: 'Révoquer', revokeTitle: (n) => `Révoquer ${n} ?`,
   revokeNote: 'Son accès au hub est coupé tout de suite : plus rien n’est partagé, dans un sens comme dans l’autre. Ce qui a déjà été partagé reste visible.',
@@ -112,7 +112,7 @@ const T = FR ? {
   joinNote: 'Shared with the team: your GitHub login, each session title (first line of its first message, secrets masked), branch, changed files, commits, contract diffs (secrets masked). Never: the rest of your messages, transcripts, .env.',
   contracts: 'Contracts in progress', noContracts: 'No contract changed.', people: 'Right now', nobody: 'Nobody else yet.',
   brief: 'Brief', briefPh: 'Goals, conventions, who does what…', save: 'Save', saved: 'Saved', briefBy: (who, when) => `Edited by ${who}${when ? ` ${when}` : ''}`, briefMe: 'you', justNow: 'just now', agoLong: (a) => `${a} ago`, briefVersion: (v, d) => `Version ${v}${d ? ` · ${d}` : ''}`, invite: 'Invite', invitePh: 'GitHub username',
-  copy: 'Copy', copied: 'Copied', inviteNote: 'Paste it in a terminal (Mac, Linux, WSL). What is missing installs itself, Node.js and Claude Code included, then connecting GitHub is offered. Single use, 2 h.', copyNpx: 'Copy the npx version (Node.js already installed)', addRepo: 'Add to repo', addRepoHint: 'Private repo: their GitHub account is added to the repo, and their line accepts GitHub’s invitation by itself.', repoInvited: (l) => `${l} added to the GitHub repo.`, repoFailed: (l) => `${l} could not be added to the private repo: without it, their clone fails.`, repoPrivate: 'Private repo: they also need to be added on GitHub.', repoAccessBtn: 'Add on GitHub', seeDiff: 'See diff',
+  copy: 'Copy', copied: 'Copied', inviteNote: 'Paste it in a terminal (Mac, Linux, WSL). Single use, 2 h.', copyNpx: 'Copy as npx', addRepo: 'Add to repo', addRepoHint: 'Private repo: their GitHub account is added to the repo, and their line accepts GitHub’s invitation by itself.', repoInvited: (l) => `${l} added to the repo.`, repoFailed: (l) => `Could not add ${l} to the repo.`, repoPrivate: 'Private repo, add them on GitHub too.', repoAccessBtn: 'Add on GitHub', seeDiff: 'See diff',
   states: { working: 'working', waiting: 'waiting', inactive: 'inactive', ended: 'ended', idle: 'ready', running: 'working', permission: 'needs you', error: 'error', unread: 'done, not opened yet' },
   ago: (m) => (m < 1 ? 'now' : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`),
   connected: 'team connected', offline: 'hub unreachable', noAgent: (a) => `${a} is not installed`, noProjects: 'No project yet. Open a repo.',
@@ -161,8 +161,8 @@ const T = FR ? {
   createTeam: 'Create team', createTeamTitle: 'Create a team', creating: 'Creating…', teamNamePh: 'Team name', teamCreated: 'Team created. Invite your teammates.',
   createNote: 'Your computer hosts the team: keep the app open. Then invite your teammates right here, on the same Wi-Fi or from anywhere with Tailscale.',
   remote: 'From anywhere', remoteHint: 'The line works from anywhere: your hub goes through Tailscale Funnel. Tailscale on this computer only, nothing to install on their side.', inviting: 'Preparing…',
-  funnelUnverified: 'The Funnel address does not answer yet: the first time, it can take a few minutes to exist. The app checks again on its own. If the line prints HM_HUB_UNREACHABLE, just run it again a bit later.',
-  funnelOk: 'The Funnel address answers: the line works from anywhere.',
+  funnelUnverified: 'The line is not live yet. It can take a few minutes the first time.',
+  funnelOk: 'The line works from anywhere.',
   funnelWrong: 'The Funnel address answers with another certificate than the hub\'s: check tailscale serve status on this computer.',
   members: 'Members', host: 'host', revoke: 'Revoke', revokeTitle: (n) => `Revoke ${n}?`,
   revokeNote: 'Their access to the hub is cut right away: nothing is shared any more, either way. What was already shared stays visible.',
@@ -235,7 +235,7 @@ const S = {
   sideCollapsed: store.get('hm.side') === 'collapsed', panelLast: 'changes',
   app: null, view: { kind: 'home' }, session: null, es: null, collapsed: readFolded(), openTools: {}, openGroups: {},
   panel: null, team: null, teamProject: null, diff: null, git: null, gitMsg: null, ctx: null, info: null,
-  termOpen: false, terms: [], termActive: null, models: {}, cmds: {}, aside: {},
+  termOpen: false, termFull: store.get('hm.term.full') === '1', terms: [], termActive: null, models: {}, cmds: {}, aside: {},
   draft: { projectId: null, agent: 'claude', isolated: false, model: {}, effort: {}, permissionMode: ['manual', 'acceptEdits', 'auto', 'plan'].includes(store.get('hm.mode')) ? store.get('hm.mode') : 'auto' }, busy: false, att: {},
 };
 const $ = (id) => document.getElementById(id);
@@ -1921,7 +1921,8 @@ function membersSection(t, pid) {
   };
   const rows = list.map((x) => {
     const label = x.github || x.name;
-    const tags = [x.github && x.github !== x.name ? x.name : null, x.id === me ? T.you : null, x.isHost ? T.host : null].filter(Boolean).join(' · ');
+    // The host's member name is literally "host": the host tag already says it.
+    const tags = [x.github && x.github !== x.name && !(x.isHost && x.name === 'host') ? x.name : null, x.id === me ? T.you : null, x.isHost ? T.host : null].filter(Boolean).join(' · ');
     const revoke = iAmHost && x.id !== me && !x.isHost ? h('button', { class: 'btn small', 'data-key': `revoke:${x.id}`, onclick: async () => {
       if (!(await askConfirm(T.revokeTitle(label), T.revokeNote, T.revoke))) return;
       try { const r = await post('/api/team/revoke', { projectId: pid, name: x.name }); if (r.revoked) toast(T.revokedToast(label)); }
@@ -2119,7 +2120,8 @@ function refitTerm() { const t = S.termOpen && S.terms.find((x) => x.meta.id ===
 function mountTerm() {
   const main = $('main');
   document.body.classList.toggle('term-closed', !S.termOpen);
-  $('term-resizer').setAttribute('aria-valuenow', String(S.termOpen ? termHeight() : 0));
+  applyTermFull();
+  $('term-resizer').setAttribute('aria-valuenow', String(S.termOpen ? termShown() : 0));
   if (!S.termOpen) { termEl?.remove(); return; }
   main.append(ensureTermEl());
   renderTermDrawer();
@@ -2248,7 +2250,7 @@ const GAP = 8; // --gap in app.css
 const MAIN_MIN = 320; // the page keeps at least this when the panel grows
 const SIDE_W = { def: 264, min: 200, max: 600, fold: 120 };
 const PANEL_W = { def: 380, min: 320, max: 960, fold: 220 };
-const TERM_H = { min: 140, fold: 70, def: null }; // null: 42% of the page's height
+const TERM_H = { min: 140, fold: 70, fullPast: 80, def: null }; // null: 42% of the page's height
 const overlayMq = matchMedia('(max-width: 1100px)'); // the panel floats over the page
 let sideW = Number(store.get('hm.side.w')) || SIDE_W.def;
 let panelW = Number(store.get('hm.panel.w')) || PANEL_W.def;
@@ -2266,13 +2268,34 @@ const panelWidth = () => Math.round(Math.min(Math.max(panelW, PANEL_W.min), pane
 const mainH = () => $('main').clientHeight;
 const termMax = () => Math.max(TERM_H.min, mainH() - 220);
 const termHeight = () => Math.round(Math.min(Math.max(termH ?? mainH() * 0.42, TERM_H.min), termMax()));
+// Dragged up to the bar, the terminal takes the whole page: the chat is hidden (for those who
+// only use the terminal). It stays so from one session to the next; dragging it back down,
+// a double-click on its edge or closing the terminal brings the chat back.
+const BAR_H = 48; // .bar in app.css
+const termFullH = () => Math.max(TERM_H.min, mainH() - BAR_H);
+const termShown = () => (S.termFull ? termFullH() : termHeight());
+let chatScroll = null; // where the thread was, when it was not at its end
+function applyTermFull() {
+  const on = S.termOpen && S.termFull, b = document.body.classList;
+  if (b.contains('term-full') === on) return;
+  const sc = $('scroll');
+  if (on) chatScroll = sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight >= 80 ? { el: sc, top: sc.scrollTop } : null;
+  b.toggle('term-full', on);
+  if (!on && sc) sc.scrollTop = chatScroll?.el === sc ? chatScroll.top : sc.scrollHeight;
+}
+function setTermFull(full) {
+  if (S.termFull === full) return;
+  S.termFull = full;
+  store.set('hm.term.full', full ? '1' : null);
+  applyTermFull(); applyTermHeight();
+}
 const shown = {};
 function setPx(name, px) { if (shown[name] !== px) { shown[name] = px; document.documentElement.style.setProperty(name, `${px}px`); } }
 function edgeAria(rz, open, w, max) { rz.setAttribute('aria-valuemin', '0'); rz.setAttribute('aria-valuemax', String(max)); rz.setAttribute('aria-valuenow', String(open ? w : 0)); }
 function applyPanelWidth() { setPx('--panel-w', panelWidth()); edgeAria($('panel-resizer'), !!S.panel, panelWidth(), panelMax()); }
 // The panel's room depends on the sidebar: both are re-applied together.
 function applySideWidth() { setPx('--side-w', sideWidth()); edgeAria($('side-resizer'), !S.sideCollapsed, sideWidth(), sideMax()); applyPanelWidth(); }
-function applyTermHeight() { setPx('--term-h', termHeight()); edgeAria($('term-resizer'), S.termOpen, termHeight(), termMax()); }
+function applyTermHeight() { setPx('--term-h', termHeight()); edgeAria($('term-resizer'), S.termOpen, termShown(), termFullH()); }
 function saveSide() { store.set('hm.side.w', String(Math.round(sideW))); store.set('hm.side', S.sideCollapsed ? 'collapsed' : 'open'); }
 function savePanel() { store.set('hm.panel.w', String(Math.round(panelW))); }
 function saveTerm() { store.set('hm.term.h', termH == null ? null : String(Math.round(termH))); }
@@ -2283,7 +2306,8 @@ addEventListener('resize', () => { if (!winRaf) winRaf = requestAnimationFrame((
 // past the fold point the area closes, and opens again if dragged back. Size changes are
 // applied once per frame. o.axis: 'x' (sidebar, panel) or 'y' (terminal); o.dir: +1 when the
 // area grows rightwards, -1 when it grows leftwards or upwards; o.anchor(): the x or y the
-// area is pinned to; o.off(): when the edge does nothing.
+// area is pinned to; o.off(): when the edge does nothing. o.setFull (terminal): dragged o.fullPast
+// beyond its largest size, the area takes the whole page.
 function edgeResizer(rz, o) {
   rz.setAttribute('aria-label', o.label);
   let drag = null, clickOpenedAt = 0;
@@ -2302,8 +2326,10 @@ function edgeResizer(rz, o) {
     const w = o.dir * (d.x - d.offset - d.anchor);
     // Closed: reopening later (shortcut, button) brings back the width it had before this drag.
     if (w < o.fold) { if (o.get() !== d.startW) o.set(d.startW); setOpen(d, false); return; }
-    o.set(clamp(w));
+    const full = !!o.setFull && w > o.max() + o.fullPast;
+    if (!full) o.set(clamp(w));
     setOpen(d, true);
+    o.setFull?.(full);
   };
   const end = (e) => {
     if (!drag || (e.pointerId != null && e.pointerId !== drag.id)) return;
@@ -2344,6 +2370,7 @@ function edgeResizer(rz, o) {
   // Double-click: back to the default width (not right after a click that opened it).
   rz.addEventListener('dblclick', () => {
     if (!o.isOpen() || o.off() || performance.now() - clickOpenedAt < 600) return;
+    o.setFull?.(false);
     o.set(o.def); o.save();
   });
   // Keyboard (window splitter pattern): arrows resize, Enter closes or opens, Home/End min/max.
@@ -2358,6 +2385,12 @@ function edgeResizer(rz, o) {
       if (e.key === 'Home') o.set(o.min); else if (e.key === 'End') o.set(o.max());
       o.toggle(); o.save(); return;
     }
+    // Full: one more step up from the largest size; any step down leaves it.
+    if (o.isFull?.()) {
+      if (e.key === grow || e.key === 'End') return;
+      o.setFull(false); o.set(e.key === 'Home' ? o.min : o.max()); o.save(); return;
+    }
+    if (e.key === grow && o.setFull && o.width() >= o.max()) { o.setFull(true); return; }
     if (e.key === shrink && o.width() <= o.min) { o.toggle(); return; }
     const by = e.shiftKey ? 64 : 16;
     o.set(e.key === 'Home' ? o.min : e.key === 'End' ? o.max() : clamp(o.width() + (e.key === grow ? by : -by)));
@@ -2379,14 +2412,18 @@ edgeResizer($('panel-resizer'), {
   toggle: () => togglePanel(S.panel || S.panelLast), save: savePanel,
 });
 // Terminal: closed, only a drag opens it (from the frame under the page). Opened by a drag
-// with no terminal yet, it starts a shell once the drag ends.
+// with no terminal yet, it starts a shell once the drag ends. Dragged up to the bar, it hides the chat.
 edgeResizer($('term-resizer'), {
   label: T.resizeTerm, axis: 'y', dir: -1, ...TERM_H, max: termMax, clickOpens: false, off: () => false,
-  anchor: () => $('main').getBoundingClientRect().bottom - 1, width: termHeight, get: () => termH, set: (h) => { termH = h; applyTermHeight(); },
+  anchor: () => $('main').getBoundingClientRect().bottom - 1, width: termShown, get: () => termH, set: (h) => { termH = h; applyTermHeight(); },
+  isFull: () => S.termFull, setFull: setTermFull,
   isOpen: () => S.termOpen, setOpen: (open) => { S.termOpen = open; mountTerm(); rerenderBarChip(); },
   // From the keyboard, focus stays on the edge (Ctrl+` and the button move it to the terminal).
   toggle: () => { S.termOpen = !S.termOpen; mountTerm(); rerenderBarChip(); if (S.termOpen && !S.terms.length) newTerm('shell', { focus: false }); },
-  save: saveTerm, dropped: () => { if (S.termOpen && !S.terms.length) newTerm('shell'); },
+  save: saveTerm, dropped: () => {
+    if (S.termOpen && !S.terms.length) newTerm('shell');
+    else if (S.termOpen && S.termFull) S.terms.find((x) => x.meta.id === S.termActive)?.xt.focus(); // the chat is gone: type right away
+  },
 });
 applySideWidth();
 applySide();

@@ -153,6 +153,10 @@ body.panel-closed .panel-resizer::after { left: 0; }
 .term-resizer { grid-column: 2 / 3; grid-row: 1 / 2; left: 0; right: 0; bottom: calc(var(--term-h) - 4px); }
 body.term-closed .term-resizer { bottom: calc(-1 * var(--gap)); height: calc(var(--gap) + 3px); }
 body.term-closed .term-resizer::after { top: 1px; }
+/* Terminal dragged up to the bar: it takes the whole page, the chat is hidden; its edge sits under the bar. */
+body.term-full .main > :not(.bar):not(.term-drawer) { display: none; }
+body.term-full .term-drawer { flex: 1; height: auto; min-height: 0; border-top: 0; }
+body.term-full .term-resizer { top: 44px; bottom: auto; }
 .side-top { padding: 6px 10px 6px; container: sidetop / inline-size; }
 /* Narrow sidebar (under 240 px; the query sees the 20 px narrower content box): the
    shortcut hint makes room for the label. */
