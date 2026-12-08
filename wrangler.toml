@@ -1,0 +1,12 @@
+# Cloudflare Pages project getrango: the website (site/) and the install counter
+# (functions/api/install.js, see src/client/count.ts). Deploy from the repo root:
+#   npx --yes wrangler pages deploy site --project-name getrango --branch main
+# Deploy from a branch that has functions/ and this file, or the counter goes offline.
+name = "getrango"
+pages_build_output_dir = "site"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rango-installs"
+database_id = "ecb25fd1-6f72-49b8-bf48-7467fd2f1e04"

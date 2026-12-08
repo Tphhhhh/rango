@@ -25,6 +25,7 @@ import type { Ctx } from './client/core.ts';
 import { runHook, readStdin, sessionStart } from './client/hooks.ts';
 import type { HookEvent } from './client/hooks.ts';
 import { runBuilder } from './client/builder.ts';
+import { countInstall } from './client/count.ts';
 import { installClaudeHooks, installClaudeHooksUser, installClaudeMcp, installCodexMcp, removeClaudeHooks, removeClaudeHooksUser, claudeHooksStatus, hookEntries } from './client/clients.ts';
 import type { ClientResult } from './client/clients.ts';
 import type { Exposed } from './client/funnel.ts';
@@ -116,6 +117,7 @@ async function main(): Promise<number> {
   }
   if (opt.version) { out(VERSION); return 0; }
   if (!cmd || opt.help && !cmd) { out(HELP); return cmd ? 0 : 2; }
+  if (cmd !== 'hook' && cmd !== 'mcp') countInstall();
   switch (cmd) {
     case 'hook': {
       setTimeout(() => process.exit(0), Number(process.env.HM_HOOK_TIMEOUT_MS ?? 1500)).unref();

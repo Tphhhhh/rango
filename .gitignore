@@ -9,3 +9,4 @@ dist/
 # Private notes, kept on your computer only
 PLAN.md
 TODOS.md
+.wrangler/
