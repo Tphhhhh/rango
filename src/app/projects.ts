@@ -16,6 +16,11 @@ export interface Project { id: string; name: string; path: string; remote: strin
 
 const file = () => join(stateDir(), 'app', 'projects.json');
 export const workspaceDir = () => process.env.HM_WORKSPACE ?? join(homedir(), 'rango');
+// The folder as the page shows it: ~/tphub rather than /home/me/tphub.
+export function workspaceLabel(): string {
+  const dir = resolve(workspaceDir()), home = homedir();
+  return dir === home ? '~' : dir.startsWith(home + sep) ? '~/' + dir.slice(home.length + 1).split(sep).join('/') : dir;
+}
 
 export function listProjects(): Project[] {
   const saved = readJson<Project[]>(file(), []);

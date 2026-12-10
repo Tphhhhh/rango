@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { contextFrom, localOutput } from '../src/app/runner.ts';
 import { slashCommandsFrom } from '../src/app/commands.ts';
 import { asidePrompt } from '../src/app/btw.ts';
 import { usageFrom } from '../src/app/usage.ts';
 import { createTerm, getTerm, closeTerm } from '../src/app/terminal.ts';
-import { gitView, gitAction, folderChanges } from '../src/app/projects.ts';
+import { gitView, gitAction, folderChanges, workspaceLabel } from '../src/app/projects.ts';
 
 test('context breakdown from get_context_usage, like Claude Code Desktop shows it', () => {
   // Shape answered by Claude Code 2.1 (trimmed).
@@ -628,4 +629,16 @@ test('plan usage from get_usage: the named limits in order, codenames and empty 
   assert.equal(usageFrom({ rate_limits_available: false, rate_limits: {} }), null, 'an API key has no plan limits');
   assert.equal(usageFrom({ rate_limits: { tangelo: { utilization: 3 } } }), null);
   assert.equal(usageFrom(null), null);
+});
+
+test('new repos go to HM_WORKSPACE, and the page names that folder (~/tphub, not ~/rango)', () => {
+  const prev = process.env.HM_WORKSPACE;
+  try {
+    delete process.env.HM_WORKSPACE;
+    assert.equal(workspaceLabel(), '~/rango');
+    process.env.HM_WORKSPACE = join(homedir(), 'tphub');
+    assert.equal(workspaceLabel(), '~/tphub');
+    process.env.HM_WORKSPACE = '/srv/repos/';
+    assert.equal(workspaceLabel(), '/srv/repos');
+  } finally { if (prev === undefined) delete process.env.HM_WORKSPACE; else process.env.HM_WORKSPACE = prev; }
 });

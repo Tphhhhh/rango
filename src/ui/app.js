@@ -40,11 +40,11 @@ const T = FR ? {
   newTerm: 'Terminal', termClaude: 'Claude', termCodex: 'Codex', noTerm: 'Ouvre un terminal, ou lance Claude ou Codex dans leur interface texte.', closeTerm: 'Fermer le terminal',
   yourRepos: 'Tes repos', filterPh: 'Filtrer tes repos, ou coller un lien GitHub…', browse: 'Parcourir…', browseSub: 'Choisir un dossier sur cet ordinateur',
   newRepo: 'Nouveau repo', newRepoSub: 'Un dossier neuf avec git, à publier sur GitHub quand tu veux', newRepoTitle: 'Créer un repo', repoNamePh: 'nom-du-projet', create: 'Créer',
-  newRepoWhere: (n) => `Dans ~/rango/${n}, avec git et un premier commit.`, publishNow: 'Le publier aussi sur GitHub', privateRepo: 'Privé', publicRepo: 'Public', visibility: 'Visibilité',
+  newRepoWhere: (dir, n) => `Dans ${dir}/${n}, avec git et un premier commit.`, publishNow: 'Le publier aussi sur GitHub', privateRepo: 'Privé', publicRepo: 'Public', visibility: 'Visibilité',
   repoCreated: (n) => `Repo ${n} créé.`, publishTitle: 'Publier sur GitHub', publish: 'Publier', publishing: 'Publication…', published: (u) => `Publié sur GitHub : ${u}`,
   publishNote: 'Ce repo n’existe que sur ton ordinateur. Publie-le sur GitHub (avec ton compte gh) pour créer l’équipe et y ajouter tes coéquipiers.', homeNoGithub: 'Pas encore sur GitHub',
   browsing: 'Le sélecteur de dossier est ouvert…', opened: 'ouvert', noRepoFound: 'Aucun repo git trouvé dans ton dossier personnel.', noMatch: 'Aucun repo ne correspond.',
-  openLink: (l) => `Ouvrir ${l}`, cloneNote: 'Cloné pour toi dans ~/rango', joinNote2: 'Rejoindre l’équipe de cette invitation', inviteHint: 'Une invitation d’équipe (hm1.…) te fait aussi rejoindre l’équipe.',
+  openLink: (l) => `Ouvrir ${l}`, cloneNote: (dir) => `Cloné pour toi dans ${dir}`, joinNote2: 'Rejoindre l’équipe de cette invitation', inviteHint: 'Une invitation d’équipe (hm1.…) te fait aussi rejoindre l’équipe.',
   cancel: 'Annuler', worktree: 'Worktree', inWorktree: 'worktree', repoFolder: 'dossier du repo', wtHint: 'Crée une branche isolée (hm/…) dans .hm/worktrees : ton dossier et tes autres sessions ne sont pas touchés.',
   wtWill: 'Nouvelle branche hm/… dans .hm/worktrees · ton dossier du repo n’est pas touché', repoWill: (b) => `Dans le dossier du repo${b ? ` · branche ${b}` : ''}`,
   toPhone: 'Téléphone', toPhoneHint: 'Passer cette conversation dans l’app Claude (téléphone, Desktop). Écris-lui ici pour la reprendre.', toPhoneEmpty: 'Écris d’abord un message : il n’y a encore rien à envoyer à l’app.',
@@ -147,11 +147,11 @@ const T = FR ? {
   newTerm: 'Terminal', termClaude: 'Claude', termCodex: 'Codex', noTerm: 'Open a terminal, or run Claude or Codex in their text interface.', closeTerm: 'Close terminal',
   yourRepos: 'Your repos', filterPh: 'Filter your repos, or paste a GitHub link…', browse: 'Browse…', browseSub: 'Choose a folder on this computer',
   newRepo: 'New repo', newRepoSub: 'A fresh folder with git, to publish on GitHub whenever you want', newRepoTitle: 'Create a repo', repoNamePh: 'project-name', create: 'Create',
-  newRepoWhere: (n) => `In ~/rango/${n}, with git and a first commit.`, publishNow: 'Publish it on GitHub too', privateRepo: 'Private', publicRepo: 'Public', visibility: 'Visibility',
+  newRepoWhere: (dir, n) => `In ${dir}/${n}, with git and a first commit.`, publishNow: 'Publish it on GitHub too', privateRepo: 'Private', publicRepo: 'Public', visibility: 'Visibility',
   repoCreated: (n) => `Repo ${n} created.`, publishTitle: 'Publish on GitHub', publish: 'Publish', publishing: 'Publishing…', published: (u) => `Published on GitHub: ${u}`,
   publishNote: 'This repo is only on your computer. Publish it on GitHub (with your gh account) to create the team and add your teammates to it.', homeNoGithub: 'Not on GitHub yet',
   browsing: 'The folder picker is open…', opened: 'open', noRepoFound: 'No git repo found in your home folder.', noMatch: 'No repo matches.',
-  openLink: (l) => `Open ${l}`, cloneNote: 'Cloned for you into ~/rango', joinNote2: 'Join the team of this invitation', inviteHint: 'A team invitation (hm1.…) also joins the team.',
+  openLink: (l) => `Open ${l}`, cloneNote: (dir) => `Cloned for you into ${dir}`, joinNote2: 'Join the team of this invitation', inviteHint: 'A team invitation (hm1.…) also joins the team.',
   cancel: 'Cancel', worktree: 'Worktree', inWorktree: 'worktree', repoFolder: 'repo folder', wtHint: 'Creates an isolated branch (hm/…) in .hm/worktrees: your folder and other sessions are untouched.',
   wtWill: 'New branch hm/… in .hm/worktrees · your repo folder is untouched', repoWill: (b) => `In the repo folder${b ? ` · branch ${b}` : ''}`,
   toPhone: 'Phone', toPhoneHint: 'Hand this conversation over to the Claude app (phone, Desktop). Write to it here to take it back.', toPhoneEmpty: 'Write a message first: there is nothing to send to the app yet.',
@@ -694,7 +694,7 @@ function repoPicker({ autofocus } = {}) {
     const items = [];
     if (q && isLink(q)) {
       const join = /^hm1\./.test(q);
-      items.push({ kind: 'link', label: join ? T.joinNote2 : T.openLink(q.replace(/^https?:\/\/(www\.)?/, '').replace(/\.git$/, '')), sub: join ? T.joinNote : /^(\/|~\/)/.test(q) ? q : T.cloneNote, src: q });
+      items.push({ kind: 'link', label: join ? T.joinNote2 : T.openLink(q.replace(/^https?:\/\/(www\.)?/, '').replace(/\.git$/, '')), sub: join ? T.joinNote : /^(\/|~\/)/.test(q) ? q : T.cloneNote(S.app?.workspace ?? '~/rango'), src: q });
     }
     const ql = q.toLowerCase();
     const repos = (reposCache || []).filter((r) => !q || isLink(q) ? !q || false : (r.name + ' ' + r.path + ' ' + (r.remote || '')).toLowerCase().includes(ql));
@@ -1225,7 +1225,7 @@ function visibilitySeg(state) {
   draw();
   return seg;
 }
-// A new repo on this computer (~/rango/<name>, git, first commit), and on GitHub too if asked.
+// A new repo on this computer (<workspace>/<name>, ~/rango unless HM_WORKSPACE says otherwise; git, first commit), and on GitHub too if asked.
 function newRepoDialog() {
   const dlg = $('dlg');
   const clean = () => input.value.trim().replace(/\s+/g, '-');
@@ -1238,7 +1238,7 @@ function newRepoDialog() {
   box.addEventListener('click', () => { state.pub = !state.pub; box.classList.toggle('on', state.pub); box.setAttribute('aria-checked', String(state.pub)); box.querySelector('.box').replaceChildren(...(state.pub ? [icon(I.check)] : [])); seg.hidden = !state.pub; });
   seg.hidden = true;
   const ok = h('button', { class: 'btn primary', type: 'submit', 'data-key': 'new-repo-ok' }, T.create);
-  const upd = () => { where.textContent = T.newRepoWhere(clean() || T.repoNamePh); ok.disabled = !/^[A-Za-z0-9._-]{1,100}$/.test(clean()) || clean() === '.' || clean() === '..'; };
+  const upd = () => { where.textContent = T.newRepoWhere(S.app?.workspace ?? '~/rango', clean() || T.repoNamePh); ok.disabled = !/^[A-Za-z0-9._-]{1,100}$/.test(clean()) || clean() === '.' || clean() === '..'; };
   input.addEventListener('input', () => { err.textContent = ''; upd(); });
   const form = h('form', { onsubmit: async (e) => {
     e.preventDefault(); if (ok.disabled) return;
