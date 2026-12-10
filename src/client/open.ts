@@ -35,7 +35,8 @@ import { createHub, ensureHubs, firewallBlocks, openFirewall } from '../app/team
 import { healClientLaunchers } from './clients.ts';
 import { funnelAnswers, isFunnelUrl } from './funnel.ts';
 import { addCollaborator, githubRepo, githubUserExists, isGithubLogin, peekRepo } from '../app/repo-access.ts';
-import { agentsAvailable, createSession, getSession, listSessions, stopAll, continueInWorktree, renameSession, duplicateSession, deleteSession, removeProject, worktreeInfo, followBranch, checkImages, imagePath, validPermissionMode, DEFAULT_MODE, MAX_IMAGES, MAX_IMAGE_BYTES } from '../app/runner.ts';
+import { agentsAvailable, createSession, getSession, listSessions, stopAll, continueInWorktree, renameSession, duplicateSession, deleteSession, removeProject, worktreeInfo, followBranch, checkImages, imagePath, validPermissionMode, DEFAULT_MODE, MAX_IMAGES, MAX_IMAGE_BYTES, markUiSeen, startRemoteLoop } from '../app/runner.ts';
+import { remoteEnabled } from '../app/remote.ts';
 import { modelsFor, modelLabel, validModel, validEffort, effortLabel } from '../app/models.ts';
 import { setAppLang, L } from '../app/lang.ts';
 import { commandsFor } from '../app/commands.ts';
@@ -66,8 +67,12 @@ function assetPath(rel: string) {
   if (existsSync(p) || !VENDOR_SRC[rel]) return p;
   return createRequire(import.meta.url).resolve(VENDOR_SRC[rel]);
 }
+// Other names the page answers to (HM_UI_HOSTS, comma-separated): a rango on a server,
+// reached through a private HTTPS proxy on the same machine such as `tailscale serve`.
+// The server still listens on 127.0.0.1 only, and the sign-in link is still needed.
+export const extraHosts = () => (process.env.HM_UI_HOSTS ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 // Scripts stay strict; inline styles are allowed because the terminal renderer (xterm.js) needs them.
-const cspFor = (port: number) => `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const cspFor = (port: number) => `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}${extraHosts().map((x) => ` wss://${x}`).join('')}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 const BOOT = randomBytes(6).toString('hex');
 const busyCount = () => listSessions().filter((x) => x.status === 'running' || x.status === 'permission').length;
@@ -128,6 +133,11 @@ export async function startUi(src: OpenSource, port = 7490) {
   };
   const json = (res: ServerResponse, status: number, data: unknown) => send(res, status, JSON.stringify(data), 'application/json; charset=utf-8');
   const authed = (req: IncomingMessage) => (req.headers.cookie ?? '').split(/;\s*/).includes(`${cookieName}=${cookieSecret}`);
+  const proxied = (host: string) => extraHosts().includes(host.toLowerCase());
+  const hostOk = (host: string) => host === `127.0.0.1:${actualPort}` || host === `localhost:${actualPort}` || proxied(host);
+  // Behind the proxy the browser's origin is https://<name>, whether the proxy passes the
+  // Host header on (tailscale serve does) or replaces it with 127.0.0.1:<port>.
+  const originOk = (origin: string, host: string) => origin === `http://${host}` || extraHosts().some((x) => origin === `https://${x}`);
   // Messages can carry images (base64): they get a larger limit than other calls.
   const body = (req: IncomingMessage, limit = 256 * 1024) => new Promise<any>((resolve, reject) => {
     const chunks: Buffer[] = []; let size = 0;
@@ -145,28 +155,38 @@ export async function startUi(src: OpenSource, port = 7490) {
 
   const server = createServer(async (req, res) => {
     const host = req.headers.host ?? '';
-    if (host !== `127.0.0.1:${actualPort}` && host !== `localhost:${actualPort}`) return send(res, 421, 'wrong host', 'text/plain');
+    if (!hostOk(host)) return send(res, 421, 'wrong host', 'text/plain');
     const origin = req.headers.origin;
-    if (origin && origin !== `http://${host}`) return send(res, 403, 'cross-origin request refused', 'text/plain');
+    if (origin && !originOk(origin, host)) return send(res, 403, 'cross-origin request refused', 'text/plain');
+    const secure = proxied(host) ? '; Secure' : '';
     const url = new URL(req.url ?? '/', `http://${host}`);
 
     if (req.method === 'GET' && url.pathname === '/' && url.searchParams.get('t')) {
       if (url.searchParams.get('t') !== launchToken) return send(res, 401, 'invalid link: run rango open again', 'text/plain');
-      return send(res, 303, '', 'text/plain', { location: '/', 'set-cookie': `${cookieName}=${cookieSecret}; HttpOnly; SameSite=Strict; Path=/${src.persistent ? '; Max-Age=2592000' : ''}` });
+      return send(res, 303, '', 'text/plain', { location: '/', 'set-cookie': `${cookieName}=${cookieSecret}; HttpOnly; SameSite=Strict; Path=/${src.persistent ? '; Max-Age=2592000' : ''}${secure}` });
     }
     const pub = req.method === 'GET' ? PUBLIC[url.pathname] : undefined;
     // `busy`: sessions mid-turn, so a newer `rango app` does not cut them off when it replaces this server.
     // `boot` changes on every start: the page reloads when it sees a new one after an update.
     if (req.method === 'GET' && url.pathname === '/version.json') return send(res, 200, JSON.stringify({ version: VERSION, boot: BOOT, busy: busyCount() }), 'application/json; charset=utf-8');
-    if (pub && files.has(url.pathname)) return send(res, 200, files.get(url.pathname)!, pub[1], url.pathname === '/sw.js' ? { 'service-worker-allowed': '/' } : {});
+    if (pub && files.has(url.pathname)) {
+      let file = files.get(url.pathname)!;
+      // Installed from a server (HM_UI_HOSTS): its own name next to the laptop's rango ("rango · myserver").
+      const label = extraHosts()[0]?.split(/[.:]/)[0];
+      if (url.pathname === '/manifest.webmanifest' && label) {
+        try { const mf = JSON.parse(file.toString('utf8')); mf.name = `${mf.name} · ${label}`; mf.short_name = `${mf.short_name} ${label}`; file = Buffer.from(JSON.stringify(mf)); } catch { /* served as it is */ }
+      }
+      return send(res, 200, file, pub[1], url.pathname === '/sw.js' ? { 'service-worker-allowed': '/' } : {});
+    }
     if (!authed(req)) return send(res, 401, 'Open this page with the link printed by rango open.', 'text/plain; charset=utf-8');
 
     const asset = req.method === 'GET' ? ASSETS[url.pathname] : undefined;
     // Installed app: keep it signed in while it is used (the cookie lasts 30 days from the last visit).
-    const slide: Record<string, string> = src.persistent && url.pathname === '/' ? { 'set-cookie': `${cookieName}=${cookieSecret}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000` } : {};
+    const slide: Record<string, string> = src.persistent && url.pathname === '/' ? { 'set-cookie': `${cookieName}=${cookieSecret}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${secure}` } : {};
     if (asset && files.has(url.pathname)) return send(res, 200, files.get(url.pathname)!, asset[1], slide);
     if (!url.pathname.startsWith('/api/')) return send(res, 404, 'not found', 'text/plain');
     setAppLang(req.headers['x-hm-lang']);
+    if (req.headers['x-hm-visible'] !== '0') markUiSeen(); // someone is looking at the page
     if (req.method !== 'GET' && req.headers['x-hm-ui'] !== '1') return json(res, 403, { code: 'HM_FORBIDDEN', message: 'missing UI header' });
 
     try {
@@ -174,7 +194,7 @@ export async function startUi(src: OpenSource, port = 7490) {
       const m = (re: RegExp) => path.match(re);
       // ---- app
       if (req.method === 'GET' && path === '/api/app') {
-        return json(res, 200, { projects: listProjects(), sessions: listSessions(), agents: agentsAvailable(), demo: !!src.demo, installed: !!installedAppCached(actualPort), update: src.demo ? null : updateInfo() });
+        return json(res, 200, { projects: listProjects(), sessions: listSessions(), agents: agentsAvailable(), demo: !!src.demo, installed: !!installedAppCached(actualPort), update: src.demo ? null : updateInfo(), remote: remoteEnabled() });
       }
       if (req.method === 'POST' && path === '/api/app/update') {
         if (src.demo) return json(res, 400, { code: 'HM_DEMO', message: 'demo mode' });
@@ -264,7 +284,16 @@ export async function startUi(src: OpenSource, port = 7490) {
           req.on('close', () => { clearInterval(ka); s.listeners.delete(l); });
           return;
         }
-        if (req.method === 'POST' && action === '/message') { const b = await body(req, MESSAGE_LIMIT); s.send(String(b.text ?? ''), checkImages(b.images)); return json(res, 200, { ok: true }); }
+        if (req.method === 'POST' && action === '/message') {
+          const b = await body(req, MESSAGE_LIMIT);
+          const images = checkImages(b.images);
+          if (s.meta.remote) await s.fromRemote(); // writing here takes it back from the Claude app
+          s.send(String(b.text ?? ''), images);
+          return json(res, 200, { ok: true });
+        }
+        // The Claude app (Remote Control): hand the conversation over, or take it back.
+        if (req.method === 'POST' && action === '/remote') { await s.toRemote(); return json(res, 200, { meta: s.meta }); }
+        if (req.method === 'POST' && action === '/local') { await s.fromRemote(); return json(res, 200, { meta: s.meta }); }
         if (req.method === 'POST' && action === '/permission') { const b = await body(req); return json(res, 200, { ok: s.answerPermission(String(b.requestId), !!b.allow) }); }
         if (req.method === 'POST' && action === '/interrupt') { s.interrupt(); return json(res, 200, { ok: true }); }
         if (req.method === 'POST' && action === '/mode') { const b = await body(req); s.setPermissionMode(b.mode); return json(res, 200, { meta: s.meta }); }
@@ -313,7 +342,7 @@ export async function startUi(src: OpenSource, port = 7490) {
         const s = getSession(mm[1]);
         if (!s) throw new ApiError(404, 'HM_SESSION_UNKNOWN', L('session inconnue', 'unknown session'));
         if (req.method === 'GET' && mm[2] === 'context') return json(res, 200, await s.contextInfo());
-        if (req.method === 'POST' && mm[2] === 'compact') { s.send('/compact'); return json(res, 200, { ok: true }); }
+        if (req.method === 'POST' && mm[2] === 'compact') { if (s.meta.remote) await s.fromRemote(); s.send('/compact'); return json(res, 200, { ok: true }); }
         if (req.method === 'GET' && mm[2] === 'info') {
           const p = projectById(s.meta.projectId);
           let osName = `${osType()} ${release()}`;
@@ -476,7 +505,7 @@ export async function startUi(src: OpenSource, port = 7490) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
   server.on('upgrade', (req, socket, head) => {
     const host = req.headers.host ?? '';
-    const ok = (host === `127.0.0.1:${actualPort}` || host === `localhost:${actualPort}`) && req.headers.origin === `http://${host}` && authed(req);
+    const ok = hostOk(host) && !!req.headers.origin && originOk(req.headers.origin, host) && authed(req);
     const mm = (req.url ?? '').match(/^\/api\/terms\/([\w-]+)\/ws$/);
     const t = mm ? getTerm(mm[1]) : undefined;
     if (!ok || !t) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return; }
@@ -495,6 +524,8 @@ export async function startUi(src: OpenSource, port = 7490) {
     });
   });
 
+  // A rango on a server: conversations go to the Claude app when nobody looks at the page.
+  if (!src.demo) startRemoteLoop();
   // The team sees this app's sessions while it runs (not only while an agent works).
   let sync: NodeJS.Timeout | null = null;
   if (!src.demo && process.env.HM_NO_TEAM_SYNC !== '1') {
@@ -516,7 +547,7 @@ export async function startUi(src: OpenSource, port = 7490) {
     server.listen(port, '127.0.0.1', () => resolve());
   });
   actualPort = (server.address() as any).port;
-  return { url: `http://127.0.0.1:${actualPort}/?t=${launchToken}`, port: actualPort, close };
+  return { url: `http://127.0.0.1:${actualPort}/?t=${launchToken}`, urls: extraHosts().map((x) => `https://${x}/?t=${launchToken}`), port: actualPort, close };
 }
 
 export function openBrowser(url: string) {

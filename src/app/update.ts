@@ -94,6 +94,8 @@ export async function applyUpdate(): Promise<{ pulled: number }> {
 
 // A new server on the same port, started once this one has exited.
 export function restartServer(port: number, close: () => Promise<void>) {
+  // Run as a service (systemd, see the README): the supervisor starts the new version.
+  if (process.env.HM_SUPERVISED === '1') { setTimeout(() => { void close().finally(() => process.exit(0)); }, 150); return; }
   const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
   const entry = existsSync(join(ROOT, 'dist', 'hm.js')) ? join(ROOT, 'dist', 'hm.js') : join(ROOT, 'src', 'hm.ts');
   const node = [process.execPath, ...process.execArgv].map(q).join(' ');

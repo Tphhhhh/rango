@@ -493,6 +493,15 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 .wt-chip .mono { color: var(--wt); }
 .wt-mark { color: var(--wt); display: grid; place-items: center; }
 .wt-mark svg { width: 13px; height: 13px; }
+/* The Claude app (Remote Control on a server rango): the conversation is on the phone. */
+.phone-mark { color: var(--accent); display: grid; place-items: center; }
+.phone-mark svg { width: 13px; height: 13px; }
+.phone-btn { color: var(--muted); white-space: nowrap; flex: none; }
+.phone-btn:hover, .phone-btn.on { color: var(--accent); }
+.app-banner { display: flex; align-items: center; gap: 8px; margin: 0 auto 8px; padding: 8px 12px; border-radius: 8px; background: var(--accent-bg); color: var(--accent); font-size: 13px; max-width: 760px; }
+.app-banner svg { width: 14px; height: 14px; flex: none; }
+.app-banner .ab-t { flex: 1; min-width: 0; }
+.app-banner a { white-space: nowrap; }
 .srow.is-wt .t { color: var(--text); }
 .wt-btn { color: var(--muted); white-space: nowrap; }
 .wt-btn:hover { color: var(--wt); }
@@ -501,6 +510,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 .wt-row svg, .wt-row .mono { color: var(--wt); }
 .note-line { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0; padding: 8px 12px; border-radius: 8px; background: var(--wt-bg); color: var(--wt); font-size: 13px; }
 .note-line svg { width: 14px; height: 14px; }
+.note-line.remote { background: var(--accent-bg); color: var(--accent); }
 .link { border: 0; background: transparent; padding: 0; color: inherit; text-decoration: underline; font-size: inherit; }
 .check { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; }
 .check:hover { background: var(--hover); color: var(--text); }
@@ -712,6 +722,7 @@ dialog .img-full { display: block; max-width: 100%; max-height: 75vh; margin: 0 
 .bar .wt-btn { flex: none; }
 .chip .sep { margin: 0 1px; opacity: 0.55; }
 @container main (max-width: 760px) { .bar .wt-btn { width: 28px; padding: 0; } .bar .wt-btn .lbl { display: none; } }
+@container main (max-width: 760px) { .bar .phone-btn { width: 28px; padding: 0; } .bar .phone-btn .lbl { display: none; } }
 @container main (max-width: 600px) { .bar .crumb { display: none; } }
 @container main (max-width: 440px) { .bar .where { display: none; } }
 

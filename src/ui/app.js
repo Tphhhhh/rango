@@ -45,6 +45,10 @@ const T = FR ? {
   openLink: (l) => `Ouvrir ${l}`, cloneNote: 'Cloné pour toi dans ~/rango', joinNote2: 'Rejoindre l’équipe de cette invitation', inviteHint: 'Une invitation d’équipe (hm1.…) te fait aussi rejoindre l’équipe.',
   cancel: 'Annuler', worktree: 'Worktree', inWorktree: 'worktree', repoFolder: 'dossier du repo', wtHint: 'Crée une branche isolée (hm/…) dans .hm/worktrees : ton dossier et tes autres sessions ne sont pas touchés.',
   wtWill: 'Nouvelle branche hm/… dans .hm/worktrees · ton dossier du repo n’est pas touché', repoWill: (b) => `Dans le dossier du repo${b ? ` · branche ${b}` : ''}`,
+  toPhone: 'Téléphone', toPhoneHint: 'Passer cette conversation dans l’app Claude (téléphone, Desktop). Écris-lui ici pour la reprendre.', toPhoneEmpty: 'Écris d’abord un message : il n’y a encore rien à envoyer à l’app.',
+  takeBack: 'Reprendre ici', takeBackHint: 'La reprendre dans rango : elle ne sera plus active dans l’app Claude.',
+  inApp: 'Dans l’app Claude (téléphone, Desktop).', inAppIdle: 'Écris ici pour la reprendre.', inAppBusy: 'Claude répond dans l’app.', inAppStarting: 'Passage dans l’app Claude…', openInApp: 'Ouvrir dans l’app',
+  fromApp: 'Lancée depuis l’app Claude.', fromAppIdle: 'Écris ici pour continuer dans rango.', fromAppBusy: 'Claude répond dans l’app.', phoneMark: 'dans l’app Claude',
   continueWt: 'Continuer dans un worktree', continueWtConfirm: 'Continuer cette session dans un worktree ?\n\nLa conversation reprend sur une nouvelle branche isolée (hm/…). Ton dossier du repo garde ses modifications non commitées.',
   continuedIn: 'Cette session continue dans un worktree.', openIt: 'Ouvrir', continuedFrom: 'Suite d’une session du dossier du repo.', location: 'Emplacement',
   acts: { edit: (n) => `a modifié ${n} fichier${n > 1 ? 's' : ''}`, read: (n) => `lu ${n} fichier${n > 1 ? 's' : ''}`, cmd: (n) => `lancé ${n} commande${n > 1 ? 's' : ''}`, search: (n) => `fait ${n} recherche${n > 1 ? 's' : ''}`, web: (n) => `ouvert ${n} page${n > 1 ? 's' : ''}`, other: (n) => `utilisé ${n} outil${n > 1 ? 's' : ''}` },
@@ -146,6 +150,10 @@ const T = FR ? {
   openLink: (l) => `Open ${l}`, cloneNote: 'Cloned for you into ~/rango', joinNote2: 'Join the team of this invitation', inviteHint: 'A team invitation (hm1.…) also joins the team.',
   cancel: 'Cancel', worktree: 'Worktree', inWorktree: 'worktree', repoFolder: 'repo folder', wtHint: 'Creates an isolated branch (hm/…) in .hm/worktrees: your folder and other sessions are untouched.',
   wtWill: 'New branch hm/… in .hm/worktrees · your repo folder is untouched', repoWill: (b) => `In the repo folder${b ? ` · branch ${b}` : ''}`,
+  toPhone: 'Phone', toPhoneHint: 'Hand this conversation over to the Claude app (phone, Desktop). Write to it here to take it back.', toPhoneEmpty: 'Write a message first: there is nothing to send to the app yet.',
+  takeBack: 'Take back', takeBackHint: 'Take it back into rango: it will no longer be active in the Claude app.',
+  inApp: 'In the Claude app (phone, Desktop).', inAppIdle: 'Write here to take it back.', inAppBusy: 'Claude is answering in the app.', inAppStarting: 'Handing over to the Claude app…', openInApp: 'Open in the app',
+  fromApp: 'Started from the Claude app.', fromAppIdle: 'Write here to go on in rango.', fromAppBusy: 'Claude is answering in the app.', phoneMark: 'in the Claude app',
   continueWt: 'Continue in a worktree', continueWtConfirm: 'Continue this session in a worktree?\n\nThe conversation resumes on a new isolated branch (hm/…). Your repo folder keeps its uncommitted changes.',
   continuedIn: 'This session continues in a worktree.', openIt: 'Open', continuedFrom: 'Continued from a session in the repo folder.', location: 'Location',
   acts: { edit: (n) => `edited ${n} file${n > 1 ? 's' : ''}`, read: (n) => `read ${n} file${n > 1 ? 's' : ''}`, cmd: (n) => `ran ${n} command${n > 1 ? 's' : ''}`, search: (n) => `searched ${n} time${n > 1 ? 's' : ''}`, web: (n) => `fetched ${n} page${n > 1 ? 's' : ''}`, other: (n) => `used ${n} tool${n > 1 ? 's' : ''}` },
@@ -263,6 +271,7 @@ function h(tag, attrs, ...kids) {
 const NS = 'http://www.w3.org/2000/svg';
 function icon(d) { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('aria-hidden', 'true'); for (const p of [].concat(d)) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', p); s.append(e); } return s; }
 const I = {
+  phone: ['M7 2.5h6a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 16V4A1.5 1.5 0 0 1 7 2.5z', 'M9 14.5h2'],
   sun: ['M10 6.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5z', 'M10 2.5V4', 'M10 16v1.5', 'M2.5 10H4', 'M16 10h1.5', 'M4.7 4.7l1.06 1.06', 'M14.24 14.24l1.06 1.06', 'M4.7 15.3l1.06-1.06', 'M14.24 5.76l1.06-1.06'],
   moon: ['M15.5 12.4A6 6 0 0 1 7.6 4.5a6 6 0 1 0 7.9 7.9z'],
   lock: ['M6 9h8a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 14 17H6a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 6 9z', 'M7 9V6.5a3 3 0 0 1 6 0V9'],
@@ -281,7 +290,8 @@ const I = {
 };
 
 async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, credentials: 'same-origin', headers: { 'x-hm-ui': '1', 'x-hm-lang': FR ? 'fr' : 'en', ...(opts.body ? { 'content-type': 'application/json' } : {}) } });
+  // x-hm-visible: a rango on a server hands conversations to the Claude app when nobody looks.
+  const r = await fetch(path, { ...opts, credentials: 'same-origin', headers: { 'x-hm-ui': '1', 'x-hm-lang': FR ? 'fr' : 'en', 'x-hm-visible': document.visibilityState === 'visible' ? '1' : '0', ...(opts.body ? { 'content-type': 'application/json' } : {}) } });
   let j = {};
   try { j = await r.json(); } catch { /* empty */ }
   if (!r.ok) throw Object.assign(new Error(r.status === 401 ? T.signedOut : j.message || `HTTP ${r.status}`), { status: r.status, data: j });
@@ -567,7 +577,7 @@ function myRow(s) {
   // The "…" button sits beside the row (a button cannot hold another); right click opens the same menu.
   return h('div', { class: 'srow-wrap', oncontextmenu: (e) => { e.preventDefault(); openSessionMenu(s, { x: e.clientX, y: e.clientY }); } },
     h('button', { class: `srow${s.isolated ? ' is-wt' : ''}`, 'data-key': `s:${s.id}`, 'aria-current': String(S.view.kind === 'session' && S.view.id === s.id), onclick: () => openSession(s.id), title: s.isolated ? `${s.title} · ${T.inWorktree} ${s.branch}` : s.title },
-      indicator(s.status === 'idle' && isUnread(s) ? 'unread' : s.status), h('span', { class: 't' }, s.title), s.isolated ? h('span', { class: 'wt-mark', title: `${T.inWorktree} · ${s.branch}`, 'aria-label': `${T.inWorktree} ${s.branch}` }, icon(I.wt)) : null, h('span', { class: 'when' }, agoShort(s.updatedAt))),
+      indicator(s.status === 'idle' && isUnread(s) ? 'unread' : s.status), h('span', { class: 't' }, s.title), inAppNow(s) ? h('span', { class: 'phone-mark', title: T.phoneMark, 'aria-label': T.phoneMark }, icon(I.phone)) : null, s.isolated ? h('span', { class: 'wt-mark', title: `${T.inWorktree} · ${s.branch}`, 'aria-label': `${T.inWorktree} ${s.branch}` }, icon(I.wt)) : null, h('span', { class: 'when' }, agoShort(s.updatedAt))),
     moreBtn(s, 'srow-more'));
 }
 function mateRow(s) {
@@ -1275,10 +1285,13 @@ async function openSession(id) {
     const meta = JSON.parse(e.data);
     if (S.view.id !== id) return;
     const was = S.session.meta.status, wasModel = S.session.meta.model, wasEffort = S.session.meta.effort, wasMode = S.session.meta.permissionMode, wasBranch = S.session.meta.branch;
+    const appKey = (x) => JSON.stringify([x.remote?.state, x.remote?.url, !!x.origin, x.origin?.adopted, x.agentSessionId, x.forkPending]);
+    const wasApp = appKey(S.session.meta);
     S.session.meta = meta;
     const m = S.app?.sessions.find((x) => x.id === id); if (m) Object.assign(m, meta);
     if (was === meta.status && (wasModel !== meta.model || wasEffort !== meta.effort || wasMode !== meta.permissionMode)) renderPickers();
     if (wasBranch !== meta.branch) renderBar();
+    if (was === meta.status && wasApp !== appKey(meta)) { renderSessionChrome(); renderSide(); } // in or out of the Claude app
     if (was !== meta.status) { renderSessionChrome(); renderSide(); if (meta.status === 'idle') { usageAt = 0; void loadUsage(); if (S.panel === 'changes') loadDiff(); if (S.panel === 'session') loadCtx(); loadGit(false); } }
   });
 }
@@ -1361,7 +1374,7 @@ function renderSessionChrome() {
         }
       },
     });
-    wrap.replaceChildren(comp);
+    wrap.replaceChildren(...[appBanner(s.meta), comp].filter(Boolean));
     const ta = wrap.querySelector('textarea'); ta.value = keep; ta.dispatchEvent(new Event('input'));
     if (hadFocus) ta.focus();
   }
@@ -1418,6 +1431,7 @@ function itemNode(i) {
     if (it.kind === 'error') return h('div', { class: 'err-line', role: 'alert' }, it.text);
     if (it.kind === 'note' && it.icon === 'model') return h('div', { class: 'note-line model' }, icon(I.cpu), h('span', { class: 'nt' }, it.text));
     if (it.kind === 'note' && it.icon === 'mode') return h('div', { class: 'note-line model' }, icon(I.shield), h('span', { class: 'nt' }, it.text));
+    if (it.kind === 'note' && it.icon === 'remote') return h('div', { class: 'note-line remote' }, icon(I.phone), h('span', { class: 'nt' }, it.text));
     if (it.kind === 'note') return h('div', { class: 'note-line' }, icon(I.wt), h('span', { class: 'nt' }, it.text,
       S.session.meta.continuedIn && i === S.session.items.length - 1 ? [' ', h('button', { class: 'link', onclick: () => openSession(S.session.meta.continuedIn) }, T.openIt)] : null));
     return h('div');
@@ -1529,10 +1543,37 @@ function renderBar() {
       h('div', { class: 'heading' }, p ? h('span', { class: 'crumb' }, p.name) : null, h('span', { class: 'title', title: s.meta.title, ondblclick: () => renameSession(s.meta) }, s.meta.title)),
       moreBtn(s.meta, 'bar-more'),
       wherePill(),
-      !s.meta.isolated && !s.meta.continuedIn ? h('button', { class: 'btn small ghost wt-btn', title: T.wtHint, 'aria-label': T.continueWt, disabled: running, 'data-key': 'continue-wt', onclick: continueInWorktree }, icon(I.wt), h('span', { class: 'lbl' }, T.continueWt)) : null,
+      !s.meta.isolated && !s.meta.continuedIn && !inAppNow(s.meta) ? h('button', { class: 'btn small ghost wt-btn', title: T.wtHint, 'aria-label': T.continueWt, disabled: running, 'data-key': 'continue-wt', onclick: continueInWorktree }, icon(I.wt), h('span', { class: 'lbl' }, T.continueWt)) : null,
+      phoneBtn(s.meta),
     ];
   } else mid = [h('span', { class: 'grow' }), wherePill()];
   keepFocus(() => bar.replaceChildren(...[...sideButtons(), ...mid, h('span', { class: 'tools' }, toolButtons())].filter(Boolean)));
+}
+// The Claude app (a rango on a server, Remote Control): hand the conversation over,
+// or take it back. A conversation started from the app comes back by writing to it.
+const inAppNow = (m) => !!m.remote || (!!m.origin && !m.origin.adopted);
+function phoneBtn(m) {
+  if (!S.app?.remote || m.agent !== 'claude' || (m.origin && !m.origin.adopted)) return null;
+  const busy = m.status === 'running' || m.status === 'permission';
+  if (m.remote) return h('button', { class: 'btn small ghost phone-btn on', title: T.takeBackHint, 'aria-label': T.takeBack, disabled: m.remote.state === 'busy', 'data-key': 'phone', onclick: () => phoneAction(m, 'local') }, icon(I.phone), h('span', { class: 'lbl' }, T.takeBack));
+  const empty = !m.agentSessionId || m.forkPending;
+  return h('button', { class: 'btn small ghost phone-btn', title: empty ? T.toPhoneEmpty : T.toPhoneHint, 'aria-label': T.toPhone, disabled: busy || empty, 'data-key': 'phone', onclick: () => phoneAction(m, 'remote') }, icon(I.phone), h('span', { class: 'lbl' }, T.toPhone));
+}
+async function phoneAction(m, to) {
+  try {
+    const r = await post(`/api/sessions/${m.id}/${to}`);
+    if (S.session?.meta.id === m.id) { S.session.meta = r.meta; renderSessionChrome(); }
+  } catch (e) { toast(e.message); }
+  await refreshApp();
+}
+// Above the composer while the conversation is in the Claude app.
+function appBanner(m) {
+  if (!inAppNow(m)) return null;
+  const busy = m.status === 'running';
+  const r = m.remote;
+  const line = r ? [T.inApp, ' ', r.state === 'starting' ? T.inAppStarting : busy ? T.inAppBusy : T.inAppIdle] : [T.fromApp, ' ', busy ? T.fromAppBusy : T.fromAppIdle];
+  return h('div', { class: 'app-banner', role: 'status' }, icon(I.phone), h('span', { class: 'ab-t' }, ...line),
+    r?.url ? h('a', { class: 'link', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, T.openInApp) : null);
 }
 // Where the agent works: the branch, in the worktree colour when isolated, with what is left to pull or push.
 function wherePill() {
@@ -2213,7 +2254,7 @@ async function refreshApp() {
   let next;
   try { next = await api('/api/app'); } catch { return; }
   // Only redraw when something changed (keeps focus and pointer targets stable).
-  const json = JSON.stringify({ p: next.projects, s: next.sessions.map((x) => [x.id, x.title, x.status, x.doneAt, Math.floor(minsAgo(x.updatedAt))]) });
+  const json = JSON.stringify({ p: next.projects, s: next.sessions.map((x) => [x.id, x.title, x.status, x.doneAt, Math.floor(minsAgo(x.updatedAt)), !!x.remote, !!x.origin && !x.origin.adopted]) });
   S.app = next;
   if (!S.draft.projectId || !project(S.draft.projectId)) S.draft.projectId = S.app.projects[0]?.id ?? null;
   if (!S.app.agents[S.draft.agent]) S.draft.agent = S.app.agents.claude ? 'claude' : 'codex';

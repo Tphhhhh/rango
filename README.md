@@ -117,6 +117,56 @@ rango invite alex                   # print a single-use line for a teammate
 rango invite alex --via funnel      # same, for a teammate on another network
 ```
 
+## Run rango on a server, with the Claude app
+
+On a computer that stays on (a home server, a VPS), rango can run as a service and
+share its Claude conversations with the Claude app on your phone and in Claude Desktop,
+through [Remote Control](https://code.claude.com/docs/en/remote-control). Off by
+default: a rango on a laptop works as before.
+
+```bash
+rango open --serve --port 7490 --host myserver.tailnet.ts.net --remote-control
+tailscale serve --bg 7490   # HTTPS on your tailnet only; run it as the Tailscale operator
+```
+
+Then open `https://myserver.tailnet.ts.net/?t=<key>` once. The full link, with its
+key, is in `~/.local/state/rango/app/server.json`. The app installs under its own
+name, for example "rango · myserver".
+
+- **Phone button.** It hands a conversation over to the Claude app. rango stops its
+  own Claude process and resumes the conversation with
+  `claude --resume <id> --remote-control` in a tmux session. What is said in the app
+  shows up in rango as it happens. Write in rango and the conversation comes back
+  here, as soon as Claude is not answering in the app.
+- **When you leave.** After 5 minutes with no rango page in view, the most recent
+  conversations go to the app by themselves (`HM_REMOTE_AWAY_MIN`, default 5; `0`
+  turns this off). At most 3 go at once (`HM_REMOTE_MAX`), each from the last 12
+  hours: each one is a Claude Code process of 150 to 250 MB.
+- **Conversations started from the app.** These come from a `claude remote-control`
+  server running in a project folder. They show up in rango, live. Write in one and
+  it goes on in rango as a copy (Claude's `--fork-session`). The app keeps the
+  original.
+- **Needs** tmux, and Remote Control on your Claude account (a Pro, Max, Team or
+  Enterprise plan; not an API key).
+
+As a systemd user service (`~/.config/systemd/user/rango.service`):
+
+```ini
+[Service]
+Environment=HM_REMOTE_CONTROL=1
+Environment=HM_UI_HOSTS=myserver.tailnet.ts.net
+Environment=HM_SUPERVISED=1
+ExecStart=%h/rango/bin/hm open --serve --port 7490
+# Only rango stops: conversations handed over to the Claude app keep running.
+KillMode=process
+Restart=always
+
+[Install]
+WantedBy=default.target
+```
+
+With `HM_SUPERVISED=1`, the app's Update button leaves the restart to systemd.
+
 ## Development
 
 ```bash

@@ -46,6 +46,7 @@ const { values: opt, positionals: pos } = parseArgs({
     ttl: { type: 'string' }, scope: { type: 'string' }, json: { type: 'boolean' }, list: { type: 'boolean' }, select: { type: 'string' }, add: { type: 'string' },
     session: { type: 'string' }, state: { type: 'string' }, agent: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     lang: { type: 'string' }, verbose: { type: 'boolean' }, demo: { type: 'boolean' }, 'no-browser': { type: 'boolean' }, serve: { type: 'boolean' }, shortcut: { type: 'boolean' }, foreground: { type: 'boolean' }, restart: { type: 'boolean' }, 'no-app': { type: 'boolean' }, 'no-setup': { type: 'boolean' },
+    host: { type: 'string' }, 'remote-control': { type: 'boolean' },
   },
 });
 
@@ -101,6 +102,8 @@ Member:  rango join <invitation> [--yes] [--no-clients] [--scope user|local] [--
          rango setup                                              check git, python3, Claude Code or Codex, GitHub CLI; install what is missing
          rango app [--shortcut|--restart|--no-setup]              the app in its own window (desktop shortcut); checks the tools first
          rango open [--demo] [--port N] [--no-browser]           the app in a browser tab
+         rango open --serve [--host NAME] [--remote-control]      on a server: also answer to NAME (behind tailscale serve),
+                                                                  and share conversations with the Claude app (Remote Control)
 Agents:  rango hook <session-start|user-prompt-submit|stop|session-end>   (called by Claude Code)
          rango mcp                                        (stdio MCP bridge, Claude Code and Codex)
          rango session start                              (Codex fallback: register and print context)
@@ -575,11 +578,16 @@ async function session(sub: string | undefined): Promise<number> {
 }
 
 async function openCmd(): Promise<number> {
+  // On a server: the private name it is reached by, and the Claude app bridge (see app/remote.ts).
+  if (typeof opt.host === 'string') process.env.HM_UI_HOSTS = opt.host;
+  if (opt['remote-control']) process.env.HM_REMOTE_CONTROL = '1';
   const { startUi, openBrowser, startDemoHub } = await import('./client/open.ts');
   if (opt.serve) {
     // Background server behind `rango app`: stable secrets, address recorded for the next launch.
     const ui = await startUi({ persistent: true }, opt.port ? Number(opt.port) : 7490);
-    writeFileSync(join(stateDir(), 'app', 'server.json'), JSON.stringify({ pid: process.pid, port: ui.port, url: ui.url }), { mode: 0o600 });
+    writeFileSync(join(stateDir(), 'app', 'server.json'), JSON.stringify({ pid: process.pid, port: ui.port, url: ui.url, urls: ui.urls }), { mode: 0o600 });
+    // The link with its key stays in server.json (readable by this user only), not in logs.
+    for (const u of ui.urls) out(`rango: ${u.replace(/\?t=.*/, '')} (link with its key: ${join(stateDir(), 'app', 'server.json')})`);
     const stop = async () => { await ui.close(); process.exit(0); };
     process.on('SIGINT', stop); process.on('SIGTERM', stop);
     return -1;

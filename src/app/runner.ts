@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { delimiter, join, relative } from 'node:path';
 import { readJson, writeJson, stateDir, log } from '../client/local.ts';
-import { createWorktree, currentBranch, projectById, worktreeLoss, removeWorktree, listProjects, hideProject } from './projects.ts';
+import { createWorktree, currentBranch, projectById, listProjects, worktreeLoss, removeWorktree, hideProject } from './projects.ts';
 import type { Project, WorktreeLoss, WorktreeRemoval } from './projects.ts';
 import { validModel, validEffort } from './models.ts';
 import { findAgent, agentCommand } from './agents.ts';
@@ -19,6 +19,8 @@ import { useSshAgent } from './ssh-agent.ts';
 import { findMembership } from '../client/core.ts';
 import { repoInfo } from '../client/git.ts';
 import { L } from './lang.ts';
+import { remoteEnabled, remoteMax, awayMinutes, transcriptOf, fileSize, Tail, readEntry, tmuxAvailable, paneAlive, killPane, startPane, sendKeys, answerScreens, findTranscripts } from './remote.ts';
+import type { TranscriptEvent, FoundTranscript } from './remote.ts';
 
 // The team bridge (MCP) for agents started by the app: passed on every run, so an
 // agent can read what teammates do (list_sessions, session_card, team_changes,
@@ -51,7 +53,7 @@ export type Item =
   | { kind: 'permission'; id: string; tool: string; summary: string; detail?: string; plan?: string; status: 'pending' | 'allowed' | 'denied'; at: string }
   | { kind: 'turn'; ok: boolean; ms?: number; at: string }
   | { kind: 'error'; text: string; at: string }
-  | { kind: 'note'; text: string; at: string; icon?: 'model' | 'mode' };
+  | { kind: 'note'; text: string; at: string; icon?: 'model' | 'mode' | 'remote' };
 
 // How much Claude may do without asking, as in Claude Desktop: everything asked,
 // edits accepted (what the app always used), auto (Claude's own classifier asks only
@@ -77,6 +79,11 @@ export interface SessionMeta {
   // as unread until it is opened after that.
   doneAt?: string;
   permissionMode?: PermissionMode; // unset = DEFAULT_MODE (auto)
+  // In the Claude app (Remote Control, see remote.ts): an interactive Claude Code runs
+  // the conversation in a tmux session; offset: how far its transcript was read.
+  remote?: { state: 'starting' | 'idle' | 'busy'; since: string; tmux: string; offset: number; url?: string };
+  // Started from the Claude app: shown from its transcript; adopted once it goes on here.
+  origin?: { kind: 'app'; file: string; offset: number; adopted?: boolean };
 }
 export interface ContextInfo { model?: string; used: number; limit?: number; pct?: number; categories: { name: string; tokens: number; pct: number }[]; free?: number; buffer?: number; estimate?: boolean }
 
@@ -180,6 +187,11 @@ class Session {
   modelRequests = new Map<string, { prev?: string; next?: string }>(); // set_model request_id -> change
   modeRequests = new Map<string, PermissionMode>(); // set_permission_mode request_id -> mode before
   beforePlan: PermissionMode = DEFAULT_MODE; // where an approved plan goes back to
+  tail: Tail | null = null; // the transcript, while Claude runs elsewhere (Claude app, parked)
+  // Every block of a message is written on its own line with the message's
+  // stop_reason: the turn ends after the last one, once nothing more comes.
+  pendingEnd: string | null = null;
+  watchTimer: NodeJS.Timeout | null = null;
 
   file: string;
   constructor(f: SessionFile) { this.meta = f.meta; this.items = f.items; this.file = fileOf(f.meta.id); }
@@ -443,6 +455,8 @@ class Session {
 
   // ---------------------------------------------------------------- common
   send(text: string, images: ImageInput[] = []) {
+    if (this.meta.remote) throw Object.assign(new Error(L('Cette conversation est dans l’app Claude : reprends-la d’abord.', 'This conversation is in the Claude app: take it back first.')), { code: 'HM_REMOTE_PARKED' });
+    if (this.meta.origin && !this.meta.origin.adopted) this.adopt();
     if (this.meta.status === 'running' || this.meta.status === 'permission') throw Object.assign(new Error(L('L’agent travaille encore : attends la fin du tour ou arrête-le.', 'The agent is still working: wait for the turn to end, or stop it.')), { code: 'HM_BUSY' });
     if (!text.trim() && !images.length) throw Object.assign(new Error(L('Message vide.', 'Empty message.')), { code: 'HM_EMPTY' });
     if (!this.meta.title || UNTITLED.includes(this.meta.title)) { this.meta.title = text.replace(/\s+/g, ' ').trim().slice(0, 70) || (images.length ? 'Image' : newTitle()); }
@@ -539,6 +553,10 @@ class Session {
   }
 
   interrupt() {
+    // Parked: Escape in its terminal, as one would press it there. A conversation of the
+    // Claude app runs in that app's own process: it is stopped from the app.
+    if (this.meta.remote) { sendKeys(this.meta.remote.tmux, 'Escape'); return; }
+    if (this.meta.origin && !this.meta.origin.adopted) return;
     if (!this.proc) return;
     if (this.meta.agent === 'claude') {
       this.sendClaude({ type: 'control_request', request_id: randomUUID(), request: { subtype: 'interrupt' } });
@@ -549,7 +567,197 @@ class Session {
     this.setStatus('idle');
   }
 
-  stop() { this.proc?.kill(); this.proc = null; }
+  // The headless process and the timers. A parked conversation's terminal stays: the
+  // Claude app keeps it while rango restarts.
+  stop() {
+    this.proc?.kill(); this.proc = null;
+    if (this.watchTimer) { clearInterval(this.watchTimer); this.watchTimer = null; }
+    this.tail?.stop();
+  }
+  stopAndWait(): Promise<void> {
+    const p = this.proc;
+    if (!p || p.exitCode !== null) { this.proc = null; return Promise.resolve(); }
+    return new Promise((res) => { const t = setTimeout(res, 5000); p.once('close', () => { clearTimeout(t); res(); }); p.kill(); });
+  }
+
+  // ---------------------------------------------------------------- Claude app (Remote Control)
+  // What is said where rango does not drive Claude, read from the transcript and
+  // shown like a turn run here.
+  follow(file: string, from: number) {
+    this.tail?.stop();
+    this.tail = new Tail(file, from, (e) => { const ev = readEntry(e); if (ev) this.applyTranscript(ev); this.saveOffset(); }, () => this.endLiveTurn()).start(1000);
+  }
+  unfollow() { if (!this.tail) return; this.tail.poll(); this.tail.stop(); this.saveOffset(); this.tail = null; }
+  saveOffset() {
+    const at = this.tail?.done;
+    if (at == null) return;
+    if (this.meta.remote) this.meta.remote.offset = at;
+    else if (this.meta.origin && !this.meta.origin.adopted) this.meta.origin.offset = at;
+  }
+  endLiveTurn() {
+    if (this.pendingEnd === null) return;
+    this.pendingEnd = null;
+    this.push({ kind: 'turn', ok: true, at: now() });
+    this.liveState(false);
+  }
+  applyTranscript(ev: TranscriptEvent) {
+    if (this.pendingEnd !== null && !(ev.kind === 'assistant' && (ev.message?.id ?? '') === this.pendingEnd)) this.endLiveTurn();
+    switch (ev.kind) {
+      case 'turn-end': return; // what was pending just ended
+      case 'title': {
+        const t = ev.title.replace(/\s+/g, ' ').trim().slice(0, 70);
+        if (this.meta.origin && !this.meta.origin.adopted && t && t !== this.meta.title) { this.meta.title = t; this.emitMeta(); }
+        return;
+      }
+      case 'bridge':
+        if (this.meta.remote && ev.url) this.meta.remote.url = ev.url;
+        if (this.meta.remote) this.remoteReady();
+        return;
+      case 'user': {
+        this.toolIndex.clear();
+        const pics = ev.images ? L(`(${ev.images} image${ev.images > 1 ? 's' : ''})`, `(${ev.images} image${ev.images > 1 ? 's' : ''})`) : '';
+        this.push({ kind: 'user', text: [ev.text, pics].filter(Boolean).join('\n'), at: now() });
+        this.liveState(true);
+        return;
+      }
+      case 'interrupted':
+        this.push({ kind: 'error', text: L('Arrêté.', 'Stopped.'), at: now() });
+        this.liveState(false);
+        return;
+      case 'local': {
+        const local = localOutput(ev.content);
+        if (local?.out && !/^Compacted\b/.test(local.out)) this.push({ kind: 'assistant', text: local.out, at: now() });
+        if (local?.err) this.push({ kind: 'error', text: local.err, at: now() });
+        return;
+      }
+      case 'tool-results': this.onClaude({ type: 'user', message: ev.message }); return;
+      case 'assistant':
+        this.onClaude({ type: 'assistant', message: ev.message });
+        if (ev.turnEnd) this.pendingEnd = ev.message?.id ?? '';
+        return;
+    }
+  }
+  // A turn running elsewhere: the row and the page show it like one run here.
+  liveState(busy: boolean) {
+    const r = this.meta.remote;
+    const before = `${r?.state}|${this.meta.status}`;
+    if (r && r.state !== 'starting') r.state = busy ? 'busy' : 'idle';
+    const st = busy ? 'running' : 'idle';
+    if (this.meta.status !== st) this.setStatus(st);
+    else if (before !== `${r?.state}|${this.meta.status}`) this.emitMeta();
+  }
+  remoteReady() {
+    const r = this.meta.remote;
+    if (!r) return;
+    if (r.state !== 'starting') { this.emitMeta(); return; }
+    r.state = 'idle';
+    this.push({ kind: 'note', icon: 'remote', text: L('Dans l’app Claude : continue sur ton téléphone ou dans Desktop. Écris ici pour la reprendre dans rango.', 'In the Claude app: go on from your phone or Desktop. Write here to take it back into rango.'), at: now() });
+    this.emitMeta();
+  }
+  // To the Claude app: the headless process ends (one process per conversation),
+  // then Claude Code resumes it in a terminal with Remote Control on.
+  async toRemote() {
+    const fail = (code: string, fr: string, en: string) => Object.assign(new Error(L(fr, en)), { code });
+    if (!remoteEnabled()) throw fail('HM_REMOTE_OFF', 'Le passage à l’app Claude n’est pas activé sur ce rango.', 'Handing over to the Claude app is not turned on for this rango.');
+    if (this.meta.remote) return;
+    if (this.meta.agent !== 'claude') throw fail('HM_REMOTE_CLAUDE', 'Seules les sessions Claude passent dans l’app Claude.', 'Only Claude sessions go to the Claude app.');
+    if (this.meta.origin && !this.meta.origin.adopted) throw fail('HM_REMOTE_APP', 'Cette conversation est déjà dans l’app Claude.', 'This conversation is already in the Claude app.');
+    if (!this.meta.agentSessionId || this.meta.forkPending) throw fail('HM_REMOTE_EMPTY', 'Écris d’abord un message : il n’y a encore rien à envoyer à l’app.', 'Write a message first: there is nothing to send to the app yet.');
+    if (this.meta.status === 'running' || this.meta.status === 'permission') throw fail('HM_BUSY', 'L’agent travaille encore : attends la fin du tour ou arrête-le.', 'The agent is still working: wait for the turn to end, or stop it.');
+    if (!tmuxAvailable()) throw fail('HM_NO_TMUX', 'tmux est nécessaire pour passer une conversation à l’app Claude.', 'tmux is needed to hand a conversation over to the Claude app.');
+    await this.stopAndWait();
+    const name = `rc-${this.meta.id.replace(/[^\w]/g, '').slice(0, 8)}`;
+    if (paneAlive(name)) killPane(name);
+    const id = this.meta.agentSessionId;
+    const file = transcriptOf(this.meta.cwd, id);
+    const offset = fileSize(file);
+    const title = UNTITLED.includes(this.meta.title) ? 'rango' : this.meta.title.replace(/\s+/g, ' ').trim().slice(0, 60);
+    const run = agentCommand('claude', { ...process.env });
+    const args = ['--resume', id, '--remote-control', title, '--permission-mode', this.meta.permissionMode ?? DEFAULT_MODE, ...claudeBridgeArgs(this.meta.cwd), ...(this.meta.model ? ['--model', this.meta.model] : [])];
+    const r = startPane(name, this.meta.cwd, [run.cmd, ...args], { PATH: run.env.PATH ?? '', HM_RUNNER: '1' });
+    if (r.code !== 0) throw fail('HM_REMOTE_START', `tmux : ${r.out.trim()}`, `tmux: ${r.out.trim()}`);
+    this.meta.remote = { state: 'starting', since: now(), tmux: name, offset };
+    this.emitMeta();
+    this.follow(file, offset);
+    this.watch();
+  }
+  // While parked: answers the first screens until Remote Control is on, then checks
+  // that the terminal is still there.
+  watch() {
+    const r0 = this.meta.remote;
+    if (!r0) return;
+    const name = r0.tmux, seen = new Set<string>(), t0 = Date.now();
+    let tick = 0;
+    if (this.watchTimer) clearInterval(this.watchTimer);
+    this.watchTimer = setInterval(() => {
+      const r = this.meta.remote;
+      if (!r || r.tmux !== name) { if (this.watchTimer) clearInterval(this.watchTimer); this.watchTimer = null; return; }
+      if (r.state !== 'starting') {
+        if (++tick % 5 === 0 && !paneAlive(name)) this.remoteGone(L('Elle n’est plus dans l’app Claude (son processus s’est arrêté) : la suite se fait ici.', 'It is no longer in the Claude app (its process stopped): it goes on here.'));
+        return;
+      }
+      const st = answerScreens(name, seen);
+      if (st === 'active') { this.tail?.poll(); this.remoteReady(); }
+      else if (st === 'gone') this.remoteGone(L('Claude Code s’est arrêté pendant le passage à l’app Claude : la conversation reste dans rango.', 'Claude Code stopped while handing over to the Claude app: the conversation stays in rango.'), true);
+      else if (Date.now() - t0 > 90_000) {
+        killPane(name);
+        this.remoteGone(L('Remote Control n’a pas démarré (est-il disponible pour ce compte ?) : la conversation reste dans rango.', 'Remote Control did not start (is it available for this account?): the conversation stays in rango.'), true);
+      }
+    }, 1000);
+    this.watchTimer.unref?.();
+  }
+  remoteGone(text: string, failed = false) {
+    if (this.watchTimer) { clearInterval(this.watchTimer); this.watchTimer = null; }
+    this.unfollow();
+    if (!this.meta.remote) return;
+    delete this.meta.remote;
+    this.push(failed ? { kind: 'error', text, at: now() } : { kind: 'note', icon: 'remote', text, at: now() });
+    if (this.meta.status !== 'idle') this.setStatus('idle'); else this.emitMeta();
+  }
+  // Back from the Claude app, between two turns: its terminal closes, the next
+  // message resumes the conversation here.
+  async fromRemote() {
+    const r = this.meta.remote;
+    if (!r) return;
+    this.tail?.poll();
+    if (this.meta.remote?.state === 'busy') throw Object.assign(new Error(L('Claude répond dans l’app Claude : attends la fin de sa réponse (ou arrête-la), puis écris ici.', 'Claude is answering in the Claude app: wait for the answer to end (or stop it), then write here.')), { code: 'HM_REMOTE_BUSY' });
+    if (this.watchTimer) { clearInterval(this.watchTimer); this.watchTimer = null; }
+    killPane(r.tmux);
+    for (let i = 0; i < 50 && paneAlive(r.tmux); i++) await new Promise((res) => setTimeout(res, 100));
+    this.unfollow();
+    delete this.meta.remote;
+    this.push({ kind: 'note', icon: 'remote', text: L('De retour dans rango : elle n’est plus active dans l’app Claude.', 'Back in rango: no longer active in the Claude app.'), at: now() });
+    if (this.meta.status !== 'idle') this.setStatus('idle'); else this.emitMeta();
+  }
+  // Started from the Claude app, it goes on in rango: from here on a copy (Claude's
+  // --fork-session), so the app's conversation and its process stay as they are.
+  adopt() {
+    const o = this.meta.origin;
+    if (!o || o.adopted) return;
+    if (this.meta.status === 'running') throw Object.assign(new Error(L('Claude répond dans l’app Claude : attends la fin de sa réponse, puis écris ici.', 'Claude is answering in the Claude app: wait for the answer to end, then write here.')), { code: 'HM_REMOTE_BUSY' });
+    this.unfollow();
+    o.adopted = true;
+    this.meta.forkPending = true;
+    this.push({ kind: 'note', icon: 'remote', text: L('La suite se fait dans rango. Dans l’app Claude, la conversation d’origine reste telle quelle ; le bouton Téléphone renverra celle-ci vers l’app.', 'It goes on in rango. In the Claude app, the original conversation stays as it is; the Phone button sends this one back to the app.'), at: now() });
+    this.emitMeta();
+  }
+  // After a restart of rango: a parked conversation whose terminal is still there is
+  // followed again; one started from the Claude app too.
+  reattach() {
+    const r = this.meta.remote;
+    if (r) {
+      if (!remoteEnabled() || !this.meta.agentSessionId || !paneAlive(r.tmux)) {
+        delete this.meta.remote;
+        this.push({ kind: 'note', icon: 'remote', text: L('Elle n’est plus dans l’app Claude : la suite se fait ici.', 'It is no longer in the Claude app: it goes on here.'), at: now() });
+      } else {
+        if (r.state === 'busy') this.meta.status = 'running';
+        this.follow(transcriptOf(this.meta.cwd, this.meta.agentSessionId), r.offset);
+        this.watch();
+      }
+    }
+    const o = this.meta.origin;
+    if (o && !o.adopted && remoteEnabled()) this.follow(o.file, o.offset);
+  }
 }
 
 // Codex has no hooks: the runner tells the team (session, working state, card).
@@ -619,13 +827,93 @@ function load(id: string): Session | null {
   if (f.meta.status !== 'idle') f.meta.status = 'idle'; // processes do not survive a restart
   const s = new Session(f);
   sessions.set(id, s);
+  s.reattach();
   return s;
 }
 
 export function listSessions(): SessionMeta[] {
   mkdirSync(dir(), { recursive: true });
-  const metas = readdirSync(dir()).filter((f) => f.endsWith('.json')).map((f) => load(f.slice(0, -5))?.meta).filter(Boolean) as SessionMeta[];
+  const read = () => readdirSync(dir()).filter((f) => f.endsWith('.json')).map((f) => load(f.slice(0, -5))?.meta).filter(Boolean) as SessionMeta[];
+  let metas = read();
+  if (remoteEnabled() && importAppSessions(metas)) metas = read();
   return metas.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+// ---------------------------------------------------------------- Claude app conversations
+// Conversations started from the Claude app in a project's folder (or any Claude
+// Code rango did not start there) join the list, every 20 seconds at most.
+let lastImport = 0;
+// Conversations deleted from rango: the next scan does not bring them back.
+const dismissedFile = () => join(stateDir(), 'app', 'dismissed.json');
+const transcriptId = (file: string) => file.replace(/^.*[\\/]/, '').replace(/\.jsonl$/, '');
+function dismiss(ids: (string | undefined)[]) {
+  const all = new Set(readJson<string[]>(dismissedFile(), []));
+  for (const id of ids) if (id) all.add(id);
+  writeJson(dismissedFile(), [...all].slice(-5000));
+}
+// Right now, not in up to 20 seconds (tests, and a page asking for it).
+export function scanAppSessions(): SessionMeta[] { lastImport = 0; return listSessions(); }
+function importAppSessions(metas: SessionMeta[]): boolean {
+  if (Date.now() - lastImport < 20_000) return false;
+  lastImport = Date.now();
+  const known = new Set<string>(readJson<string[]>(dismissedFile(), []));
+  for (const m of metas) {
+    if (m.agentSessionId) known.add(m.agentSessionId);
+    if (m.origin) known.add(transcriptId(m.origin.file));
+  }
+  let added = false;
+  for (const p of listProjects()) {
+    for (const t of findTranscripts(p.path, known)) {
+      try { importTranscript(t, p); known.add(t.id); added = true; } catch (e) { log(`import ${t.file}: ${e}`); }
+    }
+  }
+  return added;
+}
+function importTranscript(t: FoundTranscript, p: Project) {
+  const id = randomUUID();
+  const meta: SessionMeta = {
+    id, projectId: p.id, agent: 'claude', title: t.title || newTitle(), cwd: t.cwd, branch: currentBranch(t.cwd), isolated: t.cwd !== p.path,
+    agentSessionId: t.id, createdAt: t.firstAt || now(), updatedAt: now(), status: 'idle', origin: { kind: 'app', file: t.file, offset: 0 },
+  };
+  const s = new Session({ meta, items: [] });
+  // The history at once, then what comes, live.
+  const history = new Tail(t.file, 0, (e) => { const ev = readEntry(e); if (ev) s.applyTranscript(ev); });
+  history.poll();
+  s.endLiveTurn();
+  meta.origin!.offset = history.done;
+  meta.updatedAt = new Date(t.mtime).toISOString();
+  delete meta.doneAt; // nothing new for the person: it was not running here
+  sessions.set(id, s);
+  if (s.saveTimer) { clearTimeout(s.saveTimer); s.saveTimer = null; }
+  writeJson(fileOf(id), { meta, items: s.items.slice(-3000) });
+  s.follow(t.file, meta.origin!.offset);
+}
+
+// The page tells when it is visible; once it has not been for a while (the laptop
+// closed, the window hidden), recent conversations go to the Claude app by themselves.
+let uiSeenAt = Date.now();
+export function markUiSeen() { uiSeenAt = Date.now(); }
+let remoteLoop: NodeJS.Timeout | null = null;
+export function startRemoteLoop() {
+  if (remoteLoop || !remoteEnabled()) return;
+  remoteLoop = setInterval(() => { void autoPark(); }, 30_000);
+  remoteLoop.unref?.();
+}
+export async function autoPark(at = Date.now()): Promise<string[]> {
+  const away = awayMinutes();
+  if (!remoteEnabled() || !away || at - uiSeenAt < away * 60_000) return [];
+  const metas = listSessions();
+  let room = remoteMax() - metas.filter((m) => m.remote).length;
+  const recent = at - 12 * 3_600_000;
+  const parked: string[] = [];
+  for (const m of metas) {
+    if (room <= 0) break;
+    if (m.agent !== 'claude' || m.remote || !m.agentSessionId || m.forkPending || (m.origin && !m.origin.adopted) || m.status !== 'idle' || Date.parse(m.updatedAt) < recent) continue;
+    const s = load(m.id);
+    if (!s) continue;
+    try { await s.toRemote(); room--; parked.push(m.id); } catch (e) { log(`park ${m.id}: ${(e as any)?.code ?? e}`); }
+  }
+  return parked;
 }
 export const getSession = (id: string) => load(id);
 
@@ -657,6 +945,7 @@ export function continueInWorktree(id: string): Session {
   if (!old) throw unknown();
   if (old.meta.isolated) throw Object.assign(new Error(L('Cette session est déjà dans un worktree.', 'This session is already in a worktree.')), { code: 'HM_ALREADY_WORKTREE' });
   if (old.meta.status !== 'idle') throw Object.assign(new Error(L('Attends la fin du tour (ou arrête-le) avant de passer dans un worktree.', 'Wait for the turn to end (or stop it) before moving to a worktree.')), { code: 'HM_BUSY' });
+  if (old.meta.remote || (old.meta.origin && !old.meta.origin.adopted)) throw Object.assign(new Error(L('Reprends d’abord la conversation dans rango (écris-lui un message).', 'Take the conversation back into rango first (send it a message).')), { code: 'HM_REMOTE_PARKED' });
   old.stop();
   const s = createSession(old.meta.projectId, old.meta.agent, true, old.meta.model, old.meta.effort, old.meta.permissionMode);
   if (old.meta.agentSessionId) {
@@ -780,6 +1069,8 @@ export async function deleteSession(id: string, opts: { worktree?: boolean } = {
   const s = load(id);
   if (!s) return null;
   s.stop();
+  if (s.meta.remote) killPane(s.meta.remote.tmux); // no longer in the Claude app either
+  if (remoteEnabled()) dismiss([s.meta.agentSessionId, s.meta.origin && transcriptId(s.meta.origin.file)]);
   if (s.saveTimer) { clearTimeout(s.saveTimer); s.saveTimer = null; } // a pending save would bring it back
   sessions.delete(id);
   rmSync(fileOf(id), { force: true });
