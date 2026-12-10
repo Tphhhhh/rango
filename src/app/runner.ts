@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { delimiter, join, relative } from 'node:path';
 import { readJson, writeJson, stateDir, log } from '../client/local.ts';
-import { createWorktree, currentBranch, projectById, worktreeLoss, removeWorktree } from './projects.ts';
+import { createWorktree, currentBranch, projectById, worktreeLoss, removeWorktree, listProjects, hideProject } from './projects.ts';
 import type { Project, WorktreeLoss, WorktreeRemoval } from './projects.ts';
 import { validModel, validEffort } from './models.ts';
 import { findAgent, agentCommand } from './agents.ts';
@@ -585,9 +585,11 @@ export async function syncTeamSessions() {
   const { resolveCtx, newSession, loadSession, saveSession } = await import('../client/core.ts');
   const { call, target } = await import('../client/transport.ts');
   const { taskFrom } = await import('../client/github.ts');
+  const shown = new Set(listProjects().map((p) => p.id));
   for (const meta of listSessions()) {
     const hubId = meta.agent === 'claude' ? meta.agentSessionId : meta.id;
     if (!hubId) continue; // never ran: nothing to show yet
+    if (!shown.has(meta.projectId)) continue; // repo removed from the sidebar: no heartbeat, the team sees it go inactive
     try {
       const ctx = resolveCtx(meta.cwd);
       if ('error' in ctx) continue;
@@ -797,6 +799,16 @@ export async function deleteSession(id: string, opts: { worktree?: boolean } = {
   if (ended) await Promise.race([ended, new Promise((r) => setTimeout(r, 3000))]);
   return { worktree: await removeWorktree(p.path, s.meta.cwd) };
 }
+// Remove a repo from the sidebar: its sessions stay on disk, untouched, and come back
+// with it. Not while an agent works there; idle agent processes are stopped.
+export function removeProject(projectId: string): Project {
+  const mine = listSessions().filter((m) => m.projectId === projectId);
+  if (mine.some((m) => m.status === 'running' || m.status === 'permission')) throw Object.assign(new Error(L('Un agent travaille encore dans ce repo. Attends la fin du tour ou arrête-le, puis réessaie.', 'An agent is still working in this repo. Wait for the turn to end or stop it, then try again.')), { code: 'HM_BUSY' });
+  const p = hideProject(projectId);
+  for (const m of mine) load(m.id)?.stop();
+  return p;
+}
+
 async function endOnHub(meta: SessionMeta, hubId: string) {
   try {
     if ('error' in (await import('../client/core.ts')).resolveCtx(meta.cwd)) return;

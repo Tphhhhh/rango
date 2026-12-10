@@ -11,7 +11,8 @@ import { acceptRepoInvitation, createGithubRepo, isRepoName, githubRepo, ghCrede
 import { useSshAgent, sshRefused, sshHint } from './ssh-agent.ts';
 import { L } from './lang.ts';
 
-export interface Project { id: string; name: string; path: string; remote: string | null; addedAt: string }
+// hidden: removed from the sidebar. Kept in the file so a team clone does not come back by itself.
+export interface Project { id: string; name: string; path: string; remote: string | null; addedAt: string; hidden?: boolean }
 
 const file = () => join(stateDir(), 'app', 'projects.json');
 export const workspaceDir = () => process.env.HM_WORKSPACE ?? join(homedir(), 'rango');
@@ -23,7 +24,17 @@ export function listProjects(): Project[] {
   for (const m of loadCredentials().memberships) for (const root of m.roots) {
     if (!byPath.has(root) && existsSync(root)) byPath.set(root, makeProject(root));
   }
-  return [...byPath.values()].filter((p) => existsSync(p.path)).sort((a, b) => a.name.localeCompare(b.name));
+  return [...byPath.values()].filter((p) => !p.hidden && existsSync(p.path)).sort((a, b) => a.name.localeCompare(b.name));
+}
+const hiddenProjects = () => readJson<Project[]>(file(), []).filter((p) => p.hidden && existsSync(p.path));
+
+// Remove a repo from the sidebar. Nothing on disk changes, and its id comes from its
+// folder: opened again (any way, which saves it without the flag), its sessions are there.
+export function hideProject(id: string): Project {
+  const p = projectById(id);
+  if (!p) throw Object.assign(new Error(L('Projet inconnu.', 'Unknown project.')), { code: 'HM_PROJECT_UNKNOWN' });
+  save({ ...p, hidden: true });
+  return p;
 }
 
 function makeProject(path: string): Project {
@@ -69,10 +80,12 @@ export async function openProject(input: string, note: (line: string) => void = 
     if (!info) throw Object.assign(new Error(L(`${src.path} n’est pas un repo git.`, `${src.path} is not a git repo.`)), { code: 'HM_NOT_GIT_REPO' });
     const p = makeProject(info.toplevel); save(p); return p;
   }
-  // Already opened (same remote)? Reuse it.
+  // Already opened (same remote)? Reuse it. Removed from the sidebar? It comes back.
   const want = normaliseRemote(src.url);
   const existing = listProjects().find((p) => p.remote === want);
   if (existing) return existing;
+  const removed = hiddenProjects().find((p) => p.remote === want);
+  if (removed) { const p = makeProject(removed.path); save(p); return p; }
   // Already cloned somewhere under your home folder? Open that copy instead of cloning again.
   const onDisk = discoverRepos().find((r) => r.remote === want);
   if (onDisk) { const p = makeProject(onDisk.path); save(p); return p; }
@@ -583,7 +596,11 @@ export function discoverRepos(force = false): FoundRepo[] {
 }
 function markOpened(repos: FoundRepo[]) {
   const open = new Set(listProjects().map((p) => p.path));
-  return repos.map((r) => ({ ...r, opened: open.has(r.path) }));
+  // Repos removed from the sidebar are listed to open again, even where the search does not look (/mnt/c…).
+  const found = new Set(repos.map((r) => r.path));
+  const removed = hiddenProjects().filter((p) => !found.has(p.path)).map((p) => repoFacts(p.path));
+  const all = removed.length ? [...repos, ...removed].sort((a, b) => (b.activeAt ?? '').localeCompare(a.activeAt ?? '')) : repos;
+  return all.map((r) => ({ ...r, opened: open.has(r.path) }));
 }
 function repoFacts(dir: string): FoundRepo {
   const g = join(dir, '.git');

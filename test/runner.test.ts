@@ -530,3 +530,78 @@ test('deleting an isolated session can take its worktree: the branch goes only w
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('removing a repo from the list deletes nothing: its sessions come back when it is opened again, by folder, by link, or as a team clone', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'hm-run-'));
+  const bin = join(root, 'bin'); mkdirSync(bin);
+  symlinkSync(resolve(import.meta.dirname, 'fixtures', 'fake-claude.mjs'), join(bin, 'claude'));
+  // A reopen never clones: any gh call is written down (and the real gh is never reached).
+  const ghCalls = join(root, 'gh-calls');
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> ${JSON.stringify(ghCalls)}\nexit 1\n`); chmodSync(join(bin, 'gh'), 0o755);
+  const prev = { PATH: process.env.PATH, HOME: process.env.HOME, HM_STATE_DIR: process.env.HM_STATE_DIR, HM_CONFIG_DIR: process.env.HM_CONFIG_DIR, HM_WORKSPACE: process.env.HM_WORKSPACE };
+  const home = join(root, 'home');
+  Object.assign(process.env, { PATH: `${bin}:${process.env.PATH}`, HOME: home, HM_STATE_DIR: join(root, 'state'), HM_CONFIG_DIR: join(root, 'cfg'), HM_WORKSPACE: join(home, 'rango') });
+  // Outside the home folder, like a repo under /mnt/c on WSL: the repo search does not look there.
+  const repo = join(root, 'elsewhere', 'Weekend Project');
+  execFileSync('git', ['init', '-q', repo]);
+  // A clone enrolled in a team shows up without being opened.
+  const team = join(home, 'code', 'team-repo');
+  execFileSync('git', ['init', '-q', team]);
+  execFileSync('git', ['-C', team, 'remote', 'add', 'origin', 'git@github.com:ines/team-repo.git']);
+  mkdirSync(join(root, 'cfg'));
+  writeFileSync(join(root, 'cfg', 'credentials.json'), JSON.stringify({ version: 1, memberships: [{ id: 'm1', roots: [team] }] }));
+  const stops: (() => void)[] = [];
+  const waitFor = (pred: () => boolean) => new Promise<void>((res, rej) => { const t0 = Date.now(); const i = setInterval(() => { if (pred()) { clearInterval(i); res(); } else if (Date.now() - t0 > 5000) { clearInterval(i); rej(new Error('timeout')); } }, 20); });
+  const count = (s: any, kind: string) => s.items.filter((x: any) => x.kind === kind).length;
+  try {
+    const { openProject, listProjects, discoverRepos } = await import('../src/app/projects.ts');
+    const { createSession, removeProject, listSessions, getSession } = await import('../src/app/runner.ts');
+    const p = await openProject(repo);
+    const s = createSession(p.id, 'claude', false);
+    stops.push(() => s.stop());
+    s.send('effort?');
+    await waitFor(() => s.meta.status === 'idle' && count(s, 'turn') === 1);
+
+    // Not while an agent works there (here it waits for an answer).
+    s.send('clean the build');
+    await waitFor(() => s.meta.status === 'permission');
+    assert.throws(() => removeProject(p.id), (e: any) => e.code === 'HM_BUSY');
+    assert.ok(listProjects().some((x) => x.id === p.id), 'still listed');
+    s.answerPermission('req-1', false);
+    await waitFor(() => s.meta.status === 'idle' && count(s, 'turn') === 2);
+
+    assert.ok(s.proc, 'claude stays up between turns');
+    assert.equal(removeProject(p.id).id, p.id);
+    assert.ok(!listProjects().some((x) => x.id === p.id), 'out of the list');
+    assert.equal(s.proc, null, 'its idle claude is stopped');
+    assert.ok(existsSync(join(repo, '.git')), 'the folder stays');
+    assert.ok(listSessions().some((m) => m.id === s.meta.id), 'its session stays');
+    assert.throws(() => removeProject(p.id), (e: any) => e.code === 'HM_PROJECT_UNKNOWN');
+
+    // Open a repo offers it again, even outside the home folder; opened, it is back with its session.
+    const offered = discoverRepos(true).find((r) => r.path === repo);
+    assert.ok(offered && !offered.opened, 'offered, not marked open');
+    const back = await openProject(repo);
+    assert.equal(back.id, p.id, 'same id: it comes from the folder');
+    assert.ok(listProjects().some((x) => x.id === p.id));
+    const again = getSession(s.meta.id)!;
+    assert.equal(again.meta.projectId, p.id, 'the session is under it again');
+    assert.equal(count(again, 'user'), 2, 'conversation intact');
+
+    // The team clone: removed, its membership does not bring it back; its link does, without cloning.
+    const t = listProjects().find((x) => x.path === team);
+    assert.ok(t, 'enrolled clone listed');
+    removeProject(t.id);
+    assert.ok(!listProjects().some((x) => x.path === team), 'stays out');
+    const viaLink = await openProject('https://github.com/ines/team-repo');
+    assert.equal(viaLink.path, team);
+    assert.equal(viaLink.id, t.id);
+    assert.ok(listProjects().some((x) => x.path === team), 'back in the list');
+    assert.ok(!existsSync(ghCalls), 'gh never ran');
+    assert.ok(!existsSync(join(home, 'rango')), 'nothing cloned');
+  } finally {
+    for (const f of stops) f();
+    for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    rmSync(root, { recursive: true, force: true });
+  }
+});
