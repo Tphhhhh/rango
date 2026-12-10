@@ -671,7 +671,7 @@ class Session {
     if (!r) return;
     if (r.state !== 'starting') { this.emitMeta(); return; }
     r.state = 'idle';
-    if (!r.auto) this.push({ kind: 'note', icon: 'remote', text: L('Dans l’app Claude : continue sur ton téléphone ou dans Desktop. Écris ici pour la reprendre dans rango.', 'In the Claude app: go on from your phone or Desktop. Write here to take it back into rango.'), at: now() });
+    if (!r.auto) this.push({ kind: 'note', icon: 'remote', text: L('Passée dans l’app Claude.', 'Moved to the Claude app.'), at: now() });
     this.emitMeta();
   }
   // To the Claude app: the headless process ends (one process per conversation),
@@ -754,7 +754,7 @@ class Session {
     for (let i = 0; i < 50 && paneAlive(r.tmux); i++) await new Promise((res) => setTimeout(res, 100));
     this.unfollow();
     delete this.meta.remote;
-    if (!quiet) this.push({ kind: 'note', icon: 'remote', text: L('De retour dans rango : elle n’est plus active dans l’app Claude.', 'Back in rango: no longer active in the Claude app.'), at: now() });
+    if (!quiet) this.push({ kind: 'note', icon: 'remote', text: L('Revenue dans rango.', 'Back in rango.'), at: now() });
     if (this.meta.status !== 'idle') this.setStatus('idle'); else this.emitMeta();
   }
   // Started from the Claude app, it goes on in rango: from here on a copy (Claude's
