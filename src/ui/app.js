@@ -227,6 +227,15 @@ const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* storage blocked */ } },
 };
+// Notes about the Claude app, closed with their ×: hidden for this viewer, per conversation.
+const hiddenKey = (sid) => `hm.hidden.${sid}`;
+const isHidden = (sid, key) => (store.get(hiddenKey(sid)) || '').split('\n').includes(key);
+function hideFor(sid, key) {
+  const all = (store.get(hiddenKey(sid)) || '').split('\n').filter(Boolean);
+  if (!all.includes(key)) all.push(key);
+  store.set(hiddenKey(sid), all.slice(-200).join('\n'));
+}
+const isRemoteNote = (it) => it?.kind === 'note' && it.icon === 'remote';
 // Folded sidebar groups (a repo, or one person in a team repo) stay folded across reloads.
 function readFolded() {
   try { const keys = JSON.parse(store.get('hm.folded') || '[]'); return Object.fromEntries((Array.isArray(keys) ? keys : []).map((k) => [String(k), true])); } catch { return {}; }
@@ -1287,6 +1296,7 @@ async function openSession(id) {
     if (S.view.id !== id) return;
     S.session.items[index] = item;
     patchItem(index);
+    if (isRemoteNote(item) && isRemoteNote(S.session.items[index - 1])) patchItem(index - 1);
   });
   es.addEventListener('meta', (e) => {
     const meta = JSON.parse(e.data);
@@ -1438,7 +1448,13 @@ function itemNode(i) {
     if (it.kind === 'error') return h('div', { class: 'err-line', role: 'alert' }, it.text);
     if (it.kind === 'note' && it.icon === 'model') return h('div', { class: 'note-line model' }, icon(I.cpu), h('span', { class: 'nt' }, it.text));
     if (it.kind === 'note' && it.icon === 'mode') return h('div', { class: 'note-line model' }, icon(I.shield), h('span', { class: 'nt' }, it.text));
-    if (it.kind === 'note' && it.icon === 'remote') return h('div', { class: 'note-line remote' }, icon(I.phone), h('span', { class: 'nt' }, it.text));
+    if (isRemoteNote(it)) {
+      // Back and forth with the Claude app: only the latest of notes in a row shows, and × hides it.
+      const sid = S.session.meta.id, key = `n:${it.at}`;
+      if (isRemoteNote(S.session.items[i + 1]) || isHidden(sid, key)) return h('div');
+      return h('div', { class: 'note-line model remote' }, icon(I.phone), h('span', { class: 'nt' }, it.text),
+        h('button', { class: 'note-x', type: 'button', title: T.close, 'aria-label': T.close, onclick: () => { hideFor(sid, key); patchItem(i); } }, icon(I.x)));
+    }
     if (it.kind === 'note') return h('div', { class: 'note-line' }, icon(I.wt), h('span', { class: 'nt' }, it.text,
       S.session.meta.continuedIn && i === S.session.items.length - 1 ? [' ', h('button', { class: 'link', onclick: () => openSession(S.session.meta.continuedIn) }, T.openIt)] : null));
     return h('div');
@@ -1580,8 +1596,12 @@ function appBanner(m) {
   const r = m.remote;
   // Sent there by rango after an answer: it is in both places, writing here works as usual.
   const line = r ? [r.auto ? T.inAppAuto : T.inApp, ' ', r.state === 'starting' ? T.inAppStarting : busy ? T.inAppBusy : r.auto ? T.inAppAutoIdle : T.inAppIdle] : [T.fromApp, ' ', busy ? T.fromAppBusy : T.fromAppIdle];
+  // × hides it for this conversation, one kind at a time: sent by rango, sent with the Phone button, started in the app.
+  const key = `b:${r ? (r.auto ? 'auto' : 'app') : 'from'}`;
+  if (isHidden(m.id, key)) return null;
   return h('div', { class: 'app-banner', role: 'status' }, icon(I.phone), h('span', { class: 'ab-t' }, ...line),
-    r?.url ? h('a', { class: 'link', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, T.openInApp) : null);
+    r?.url ? h('a', { class: 'link', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, T.openInApp) : null,
+    h('button', { class: 'note-x', type: 'button', title: T.close, 'aria-label': T.close, onclick: () => { hideFor(m.id, key); renderSessionChrome(); } }, icon(I.x)));
 }
 // Where the agent works: the branch, in the worktree colour when isolated, with what is left to pull or push.
 function wherePill() {
