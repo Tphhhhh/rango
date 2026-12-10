@@ -591,7 +591,7 @@ function renderSideList(app, list) {
 function myRow(s) {
   // The "…" button sits beside the row (a button cannot hold another); right click opens the same menu.
   return h('div', { class: 'srow-wrap', oncontextmenu: (e) => { e.preventDefault(); openSessionMenu(s, { x: e.clientX, y: e.clientY }); } },
-    h('button', { class: `srow${s.isolated ? ' is-wt' : ''}`, 'data-key': `s:${s.id}`, 'aria-current': String(S.view.kind === 'session' && S.view.id === s.id), onclick: () => openSession(s.id), title: s.isolated ? `${s.title} · ${T.inWorktree} ${s.branch}` : s.title },
+    h('button', { class: `srow${s.isolated ? ' is-wt' : ''}`, 'data-key': `s:${s.id}`, 'aria-current': String(S.view.kind === 'session' && S.view.id === s.id), onclick: () => openSession(s.id), onpointerenter: () => prefetchSession(s.id), onfocus: () => prefetchSession(s.id), title: s.isolated ? `${s.title} · ${T.inWorktree} ${s.branch}` : s.title },
       indicator(s.status === 'idle' && isUnread(s) ? 'unread' : s.status), h('span', { class: 't' }, s.title), inAppNow(s) ? h('span', { class: 'phone-mark', title: T.phoneMark, 'aria-label': T.phoneMark }, icon(I.phone)) : null, s.isolated ? h('span', { class: 'wt-mark', title: `${T.inWorktree} · ${s.branch}`, 'aria-label': `${T.inWorktree} ${s.branch}` }, icon(I.wt)) : null, h('span', { class: 'when' }, agoShort(s.updatedAt))),
     moreBtn(s, 'srow-more'));
 }
@@ -1275,6 +1275,30 @@ function newRepoDialog() {
 // ---------------------------------------------------------------- session view
 function closeStream() { S.es?.close(); S.es = null; }
 
+// Switching sessions without waiting on the network: a session seen before (or
+// hovered in the side panel) shows at once from memory, then the server's copy
+// replaces it if anything changed meanwhile.
+const sessionCache = new Map(); // id -> { meta, items, at }
+const prefetching = new Map(); // id -> Promise
+function fetchSession(id) {
+  if (prefetching.has(id)) return prefetching.get(id);
+  const p = api(`/api/sessions/${id}`).then((r) => { const v = { meta: r.meta, items: r.items, at: Date.now() }; remember(id, v); return v; })
+    .finally(() => prefetching.delete(id));
+  prefetching.set(id, p);
+  return p;
+}
+function prefetchSession(id) {
+  if (S.view.id === id) return;
+  const c = sessionCache.get(id);
+  if (c && Date.now() - c.at < 15_000) return;
+  fetchSession(id).catch(() => { /* opening it will say what is wrong */ });
+}
+function remember(id, v) {
+  sessionCache.delete(id); sessionCache.set(id, v);
+  while (sessionCache.size > 30) sessionCache.delete(sessionCache.keys().next().value); // oldest first
+}
+const sameSession = (a, b) => a.items.length === b.items.length && JSON.stringify(a) === JSON.stringify(b);
+
 async function openSession(id) {
   closeStream();
   openPicker = null;
@@ -1282,12 +1306,24 @@ async function openSession(id) {
   if (S.view.id !== id) S.att.reply = []; // pending images belong to the session they were added in
   S.view = { kind: 'session', id };
   S.openTools = {}; S.openGroups = {};
-  try {
-    const r = await api(`/api/sessions/${id}`);
-    S.session = { meta: r.meta, items: r.items };
-  } catch (e) { S.session = null; toast(e.message); return goHome(); }
-  S.draft.projectId = S.session.meta.projectId;
-  renderSide(); renderMain(true); loadTeam(); loadGit(false);
+  const show = (v) => {
+    S.session = { meta: v.meta, items: v.items.slice() };
+    S.draft.projectId = S.session.meta.projectId;
+    renderSide(); renderMain(true);
+  };
+  const cached = sessionCache.get(id);
+  if (cached) show(cached);
+  else renderSide(); // the clicked row is the current one right away
+  let fresh;
+  try { fresh = await fetchSession(id); } catch (e) {
+    if (S.view.id !== id) return;
+    S.session = null; toast(e.message); return goHome();
+  }
+  if (S.view.id !== id) return; // another session was opened meanwhile
+  if (!cached || !sameSession({ meta: cached.meta, items: cached.items }, { meta: fresh.meta, items: fresh.items }) || S.session?.meta.id !== id) show(fresh);
+  // From here on the cache follows the live session (same arrays as the page).
+  remember(id, { meta: S.session.meta, items: S.session.items, at: Date.now() });
+  loadTeam(); loadGit(false);
   loadPanelData();
   const es = new EventSource(`/api/sessions/${id}/events?from=${S.session.items.length}`);
   S.es = es;
@@ -1305,6 +1341,7 @@ async function openSession(id) {
     const appKey = (x) => JSON.stringify([x.remote?.state, x.remote?.url, !!x.origin, x.origin?.adopted, x.agentSessionId, x.forkPending]);
     const wasApp = appKey(S.session.meta);
     S.session.meta = meta;
+    const c = sessionCache.get(id); if (c) c.meta = meta;
     const m = S.app?.sessions.find((x) => x.id === id); if (m) Object.assign(m, meta);
     if (was === meta.status && (wasModel !== meta.model || wasEffort !== meta.effort || wasMode !== meta.permissionMode)) renderPickers();
     if (wasBranch !== meta.branch) renderBar();
