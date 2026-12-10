@@ -1,6 +1,6 @@
 {
   "name": "rango-app",
-  "version": "0.3.25",
+  "version": "0.3.26",
   "description": "Shared team context for coding agents: each teammate keeps their own Claude Code or Codex, a small hub on the team network relays who works on what and contract changes.",
   "type": "module",
   "license": "MIT",
