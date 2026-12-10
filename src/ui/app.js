@@ -8,6 +8,8 @@ const T = FR ? {
   placeholderFollow: 'Répondre…', openTitle: 'Ouvre un repo pour commencer', openPh: 'Lien GitHub, owner/repo, invitation d’équipe ou dossier',
   open: 'Ouvrir', opening: 'Ouverture…', openNote: 'Le repo est cloné pour toi dans ~/rango. Une invitation (hm1.…) te fait aussi rejoindre l’équipe.',
   isolated: 'Branche isolée', local: 'Dossier du repo', changes: 'Changements', team: 'Équipe', close: 'Fermer',
+  files: 'Fichiers', filesHere: 'Tu es ici', filesHereShort: 'ici', filesHome: 'Dossier personnel', filesHidden: 'Fichiers cachés', filesEmpty: 'Dossier vide',
+  filesMore: (n) => `et ${n} de plus`, filesRefresh: 'Actualiser', filesLink: 'Lien vers un autre dossier', filesGoTo: (n) => `Aller à ${n}`,
   wants: (a, t) => `${a} veut utiliser ${t}`, allow: 'Autoriser', deny: 'Refuser', allowed: 'Autorisé', denied: 'Refusé',
   thinking: 'Réfléchit…', stop: 'Arrêter', noChanges: 'Aucun changement dans ce dossier.', files: 'Fichiers', diff: 'Diff', uncommitted: 'Pas encore commité', committedNotIn: (b) => `Commité, pas encore dans ${b}`, nFiles: (n) => `${n} fichier${n > 1 ? 's' : ''}`, nCommits: (n) => `${n} commit${n > 1 ? 's' : ''}`,
   noTeam: 'Ce projet n’est relié à aucune équipe.', joinTitle: 'Rejoindre une équipe', joinPh: 'Colle l’invitation (hm1.…)', join: 'Rejoindre',
@@ -113,6 +115,8 @@ const T = FR ? {
   placeholderFollow: 'Reply…', openTitle: 'Open a repo to start', openPh: 'GitHub link, owner/repo, team invitation or folder',
   open: 'Open', opening: 'Opening…', openNote: 'The repo is cloned for you into ~/rango. An invitation (hm1.…) also joins the team.',
   isolated: 'Isolated branch', local: 'Repo folder', changes: 'Changes', team: 'Team', close: 'Close',
+  files: 'Files', filesHere: 'You are here', filesHereShort: 'here', filesHome: 'Home folder', filesHidden: 'Hidden files', filesEmpty: 'Empty folder',
+  filesMore: (n) => `and ${n} more`, filesRefresh: 'Refresh', filesLink: 'Link to another folder', filesGoTo: (n) => `Go to ${n}`,
   wants: (a, t) => `${a} wants to use ${t}`, allow: 'Allow', deny: 'Deny', allowed: 'Allowed', denied: 'Denied',
   thinking: 'Thinking…', stop: 'Stop', noChanges: 'No changes in this folder.', files: 'Files', diff: 'Diff', uncommitted: 'Not committed yet', committedNotIn: (b) => `Committed, not in ${b} yet`, nFiles: (n) => `${n} file${n > 1 ? 's' : ''}`, nCommits: (n) => `${n} commit${n > 1 ? 's' : ''}`,
   noTeam: 'This project is not linked to a team.', joinTitle: 'Join a team', joinPh: 'Paste the invitation (hm1.…)', join: 'Join',
@@ -287,6 +291,8 @@ const I = {
   clip: 'M15 9.5l-5.3 5.3a3.2 3.2 0 0 1-4.5-4.5l5.9-5.9a2.1 2.1 0 0 1 3 3l-5.8 5.8a1.05 1.05 0 0 1-1.5-1.5l5.2-5.2',
   dots: 'M5 10h.01M10 10h.01M15 10h.01', pencil: ['M13.5 4.5l2 2L8 14l-2.8.8L6 12z', 'M12 6l2 2'], dup: ['M7 7h8.5v8.5H7z', 'M13 7V4.5H4.5V13H7'], trash: ['M4.5 6h11', 'M8 6V4.5h4V6', 'M6 6l.7 9.5h6.6L14 6'],
   monitor: ['M3 4.5h14v9H3z', 'M7.5 16.5h5', 'M10 13.5v3'], folder: 'M3 6.5A1.5 1.5 0 0 1 4.5 5H8l1.5 1.5h6A1.5 1.5 0 0 1 17 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z', cpu: ['M6 6h8v8H6z', 'M8 3v3M12 3v3M8 14v3M12 14v3M3 8h3M3 12h3M14 8h3M14 12h3'], shield: 'M10 3l6 2.5V10c0 3.5-2.6 6-6 7-3.4-1-6-3.5-6-7V5.5z', branch: ['M6 4v8', 'M6 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', 'M14 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', 'M14 8c0 3-4 3-8 4'],
+  chevR: 'M8 6l4 4-4 4', file: ['M6 3h5.5L15 6.5V16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M11.5 3v3.5H15'],
+  home: ['M3.5 9.5L10 4l6.5 5.5', 'M5.5 8.5V16h9V8.5'], eye: ['M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5z', 'M10 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z'],
 };
 
 async function api(path, opts = {}) {
@@ -652,6 +658,7 @@ function goHome(projectId) {
   if (!S.draft.projectId || !project(S.draft.projectId)) S.draft.projectId = S.app?.projects[0]?.id ?? null;
   renderSide(); renderMain(); loadTeam(); loadGit(false);
   if (S.panel === 'changes') loadDiff();
+  if (S.panel === 'files') loadFiles();
   setTimeout(() => document.querySelector('.home textarea, .home input')?.focus(), 0);
 }
 
@@ -1082,7 +1089,7 @@ function projectPicker() {
     if (id === '__new') { root._render(); newRepoDialog(); return; }
     if (id === S.draft.projectId) { root._render(); root.querySelector('.mpick-btn')?.focus(); return; }
     S.draft.projectId = id; S.git = null;
-    renderMain(); loadTeam(); loadGit(false); if (S.panel === 'changes') loadDiff();
+    renderMain(); loadTeam(); loadGit(false); if (S.panel === 'changes') loadDiff(); if (S.panel === 'files') loadFiles();
     setTimeout(() => document.querySelector('[data-key="mp:project"]')?.focus(), 0);
   };
   const menu = () => h('div', { class: 'mmenu proj-menu', role: 'listbox', 'aria-label': T.repo },
@@ -1657,9 +1664,14 @@ function loadPanelData() {
   if (S.panel === 'git') loadGit(true);
   if (S.panel === 'session') loadCtx();
   if (S.panel === 'team') loadTeam();
+  if (S.panel === 'files') loadFiles();
 }
-const TABS = () => [['session', T.session], ...(S.view.kind === 'session' && (S.aside[S.view.id] || S.panel === 'btw') ? [['btw', T.aside]] : []), ['changes', T.changes], ['git', T.git], ['team', T.team]];
+// A rango on a server has no team: its Files tab shows where you are on that computer instead.
+const TABS = () => [['session', T.session], ...(S.view.kind === 'session' && (S.aside[S.view.id] || S.panel === 'btw') ? [['btw', T.aside]] : []), ['changes', T.changes], ['git', T.git], S.app?.server ? ['files', T.files] : ['team', T.team]];
 function renderPanel() {
+  // A tab this rango does not show (Team on a server, Files on a laptop) opens its counterpart.
+  if (S.panel === 'team' && S.app?.server) { S.panel = S.panelLast = 'files'; loadFiles(); }
+  if (S.panel === 'files' && S.app && !S.app.server) S.panel = S.panelLast = 'team';
   const panel = $('panel');
   panel.hidden = !S.panel;
   document.body.classList.toggle('panel-closed', !S.panel);
@@ -1674,6 +1686,7 @@ function renderPanel() {
   if (S.panel === 'session') return renderSessionPanel(body);
   if (S.panel === 'btw') return renderAsidePanel(body);
   if (S.panel === 'git') return renderGitPanel(body);
+  if (S.panel === 'files') return renderFilesPanel(body);
   if (S.panel === 'changes') {
     // The folder of the open session, or of the project picked on the home screen.
     const d = S.diff, q = gitQuery();
@@ -1689,6 +1702,123 @@ function renderPanel() {
       ...(d.branch ? part(T.committedNotIn(d.branch.base), `${T.nCommits(d.branch.commits)} · ${T.nFiles(d.branch.files.length)}`, d.branch.files, d.branch.diff) : []));
   }
   renderTeamPanel(body);
+}
+
+// ---------------------------------------------------------------- files (a rango on a server)
+// The server's folders from the home folder down, unfolded along the way to where the
+// open session (or the repo picked on the home screen) works. A folder loads when opened.
+const FS = { home: null, dirs: new Map(), open: new Set(), busy: new Set(), hidden: false, here: undefined, scrolled: null };
+const hereDir = () => (S.view.kind === 'session' ? S.session?.meta.cwd : project(S.draft.projectId)?.path) || null;
+const inHome = (p) => !!FS.home && !!p && (p === FS.home || p.startsWith(`${FS.home}/`));
+const tilde = (p) => (inHome(p) ? `~${p.slice(FS.home.length)}` : p);
+// The folders from home down to p, p included; none when p is outside home.
+function chainTo(p) {
+  if (!inHome(p)) return [];
+  const out = [FS.home];
+  for (const part of p.slice(FS.home.length).split('/').filter(Boolean)) out.push(`${out[out.length - 1]}/${part}`);
+  return out;
+}
+async function loadDir(path) {
+  if (FS.busy.has(path)) return;
+  FS.busy.add(path);
+  try {
+    const r = await api(`/api/files?hidden=1&path=${encodeURIComponent(path)}`);
+    FS.home = r.home; FS.dirs.set(r.path, r);
+    if (path !== r.path && path !== '~') FS.dirs.set(path, r); // opened through a link
+  } catch (e) { FS.dirs.set(path, { path, error: e.message, entries: [], more: 0 }); }
+  finally { FS.busy.delete(path); }
+}
+// The tab opens, or the view moves to another session or repo: reload the open folders
+// and unfold the way to where you are (folded again only if you fold it).
+async function loadFiles() {
+  if (!S.app?.server) return;
+  if (!FS.home) await loadDir('~');
+  if (!FS.home) { if (S.panel === 'files') renderPanel(); return; }
+  const here = hereDir();
+  if (here !== FS.here) { FS.here = here; for (const d of chainTo(here)) FS.open.add(d); }
+  FS.open.add(FS.home);
+  await Promise.all([...FS.open].map((d) => loadDir(d)));
+  if (S.panel === 'files') renderPanel();
+}
+function toggleDir(path) {
+  if (FS.open.has(path)) FS.open.delete(path);
+  else { FS.open.add(path); if (!FS.dirs.has(path)) void loadDir(path).then(() => { if (S.panel === 'files') renderPanel(); }); }
+  renderPanel();
+}
+// A step of the path above the tree: unfold down to that folder and show its row.
+async function goToDir(p) {
+  const above = chainTo(p).slice(0, -1);
+  for (const d of above) FS.open.add(d);
+  await Promise.all(above.filter((d) => !FS.dirs.has(d)).map((d) => loadDir(d)));
+  renderPanel();
+  const row = $('panel-body').querySelector(`.ft-row[data-path="${CSS.escape(p)}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' }); // the head stays on top, so not 'start'
+  row.focus({ preventScroll: true });
+  row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 900);
+}
+function ftNode(e, depth, ctx) {
+  const dir = e.kind === 'dir', open = dir && FS.open.has(e.path), isHere = e.path === ctx.here;
+  const row = h(dir ? 'button' : 'div', {
+    ...(dir ? { type: 'button', 'aria-expanded': String(open), onclick: () => toggleDir(e.path) } : {}),
+    class: `ft-row ${dir ? 'dir' : 'file'}${isHere ? ' is-here' : ''}${ctx.path.has(e.path) && !isHere ? ' on-path' : ''}`,
+    role: 'treeitem', 'aria-level': String(depth + 1), tabindex: e.path === ctx.focusable ? '0' : '-1', 'data-path': e.path, title: tilde(e.path) },
+  h('span', { class: `ft-chev${open ? ' open' : ''}` }, dir ? icon(I.chevR) : null),
+  h('span', { class: `ft-ic${e.branch ? ' repo' : ''}` }, icon(depth === 0 ? I.home : dir ? I.folder : I.file)),
+  h('span', { class: 'ft-name' }, e.name),
+  e.link ? h('span', { class: 'ft-link', title: T.filesLink }, icon(I.link)) : null,
+  e.branch ? h('span', { class: 'ft-br' }, icon(I.branch), h('span', {}, e.branch)) : null,
+  isHere ? h('span', { class: 'ft-pill' }, T.filesHereShort) : null);
+  if (!open) return row;
+  const d = FS.dirs.get(e.path);
+  const list = d && !d.error ? d.entries.filter((c) => FS.hidden || !c.name.startsWith('.') || ctx.path.has(c.path)) : [];
+  const kids = !d ? [h('div', { class: 'ft-note' }, '…')]
+    : d.error ? [h('div', { class: 'ft-note err' }, d.error)]
+    : !list.length ? [h('div', { class: 'ft-note' }, T.filesEmpty)]
+    : [...list.map((c) => ftNode(c, depth + 1, ctx)), d.more ? h('div', { class: 'ft-note' }, T.filesMore(d.more)) : null];
+  return h('div', { class: 'ft-node' }, row, h('div', { class: `ft-kids${ctx.path.has(e.path) ? ' on-path' : ''}`, role: 'group' }, ...kids));
+}
+// Arrow keys move along the rows, right unfolds, left folds or goes up to the parent.
+function ftKeys(ev) {
+  const rows = [...ev.currentTarget.querySelectorAll('.ft-row')];
+  const i = rows.indexOf(document.activeElement); if (i < 0) return;
+  const row = rows[i], open = row.getAttribute('aria-expanded');
+  const go = (r) => { if (r) { ev.preventDefault(); r.focus(); } };
+  if (ev.key === 'ArrowDown') go(rows[i + 1]);
+  else if (ev.key === 'ArrowUp') go(rows[i - 1]);
+  else if (ev.key === 'Home') go(rows[0]);
+  else if (ev.key === 'End') go(rows[rows.length - 1]);
+  else if (ev.key === 'ArrowRight' && open === 'false') { ev.preventDefault(); toggleDir(row.dataset.path); }
+  else if (ev.key === 'ArrowRight' && open === 'true') go(rows[i + 1]);
+  else if (ev.key === 'ArrowLeft' && open === 'true') { ev.preventDefault(); toggleDir(row.dataset.path); }
+  else if (ev.key === 'ArrowLeft') go(row.closest('.ft-kids')?.previousElementSibling);
+}
+function renderFilesPanel(body) {
+  if (!FS.home) return body.replaceChildren(h('div', { class: 'empty' }, '…'));
+  const here = inHome(FS.here) ? FS.here : null;
+  const crumbs = chainTo(here || FS.home);
+  const branch = S.view.kind === 'session' ? S.session?.meta.branch : S.git?.branch;
+  const isolated = S.view.kind === 'session' && S.session?.meta.isolated;
+  const focusedPath = document.activeElement?.closest?.('#panel-body .ft-row')?.dataset.path;
+  const ctx = { here, path: new Set(chainTo(here)), focusable: focusedPath || here || FS.home };
+  const card = h('div', { class: 'ft-where' },
+    h('div', { class: 'ft-where-t' }, here ? T.filesHere : T.filesHome),
+    h('div', { class: 'ft-crumbs' }, crumbs.map((p, i) => [
+      i ? h('span', { class: 'ft-sep', 'aria-hidden': 'true' }, '/') : null,
+      h('button', { type: 'button', class: `ft-crumb${i === crumbs.length - 1 ? ' last' : ''}`, title: T.filesGoTo(tilde(p)), 'aria-label': T.filesGoTo(tilde(p)), onclick: () => goToDir(p) },
+        i ? p.slice(p.lastIndexOf('/') + 1) : icon(I.home))])),
+    here && branch ? h('div', { class: 'ft-where-meta' }, h('span', { class: 'ft-br' }, icon(I.branch), h('span', {}, branch)), isolated ? h('span', { class: 'ft-wt' }, icon(I.wt), T.isolated) : null) : null);
+  const tools = h('div', { class: 'ft-tools' },
+    h('button', { type: 'button', class: 'ft-toggle', 'aria-pressed': String(FS.hidden), onclick: () => { FS.hidden = !FS.hidden; renderPanel(); } }, icon(I.eye), T.filesHidden),
+    h('button', { type: 'button', class: 'icon-btn sm', title: T.filesRefresh, 'aria-label': T.filesRefresh, onclick: () => { FS.dirs.clear(); void loadFiles(); } }, icon(I.refresh)));
+  const tree = h('div', { class: 'ft-tree', role: 'tree', 'aria-label': T.files, onkeydown: ftKeys }, ftNode({ name: T.filesHome, path: FS.home, kind: 'dir' }, 0, ctx));
+  const top = body.scrollTop;
+  body.replaceChildren(h('div', { class: 'ft-head' }, card, tools), tree);
+  body.scrollTop = top;
+  if (focusedPath) body.querySelector(`.ft-row[data-path="${CSS.escape(focusedPath)}"]`)?.focus({ preventScroll: true });
+  // Once per arrival somewhere: bring its row into view.
+  const hereRow = here && FS.scrolled !== here ? body.querySelector('.ft-row.is-here') : null;
+  if (hereRow) { FS.scrolled = here; requestAnimationFrame(() => hereRow.scrollIntoView({ block: 'center' })); }
 }
 
 // ---------------------------------------------------------------- /btw aside
@@ -2265,8 +2395,10 @@ async function refreshApp() {
   renderInstall(); renderUpdate();
 }
 // Under the composer: "No team on this repo · Create team" until the repo has one.
+// A rango on a server has no team, so it never says so.
 function renderHomeTeam() {
   const el = $('home-team'); if (!el) return;
+  if (S.app?.server) return el.replaceChildren();
   const none = S.app && !S.app.demo && S.draft.projectId && S.teamCheckedFor === S.draft.projectId && !S.team;
   const local = none && !project(S.draft.projectId)?.remote; // not on GitHub yet: that comes first
   const go = (key) => { S.panel = 'team'; S.panelLast = 'team'; renderPanel(); renderBar(); setTimeout(() => document.querySelector(`[data-key="${key}"]`)?.focus(), 0); };

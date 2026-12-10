@@ -37,6 +37,7 @@ import { funnelAnswers, isFunnelUrl } from './funnel.ts';
 import { addCollaborator, githubRepo, githubUserExists, isGithubLogin, peekRepo } from '../app/repo-access.ts';
 import { agentsAvailable, createSession, getSession, listSessions, stopAll, continueInWorktree, renameSession, duplicateSession, deleteSession, removeProject, worktreeInfo, followBranch, checkImages, imagePath, validPermissionMode, DEFAULT_MODE, MAX_IMAGES, MAX_IMAGE_BYTES, markUiSeen, startRemoteLoop } from '../app/runner.ts';
 import { remoteEnabled } from '../app/remote.ts';
+import { listFolder } from '../app/files.ts';
 import { modelsFor, modelLabel, validModel, validEffort, effortLabel } from '../app/models.ts';
 import { setAppLang, L } from '../app/lang.ts';
 import { commandsFor } from '../app/commands.ts';
@@ -194,7 +195,14 @@ export async function startUi(src: OpenSource, port = 7490) {
       const m = (re: RegExp) => path.match(re);
       // ---- app
       if (req.method === 'GET' && path === '/api/app') {
-        return json(res, 200, { projects: listProjects(), sessions: listSessions(), agents: agentsAvailable(), demo: !!src.demo, installed: !!installedAppCached(actualPort), update: src.demo ? null : updateInfo(), remote: remoteEnabled() });
+        // `server`: a rango on a server (HM_UI_HOSTS) shows its Files tab where a laptop's shows Team.
+        return json(res, 200, { projects: listProjects(), sessions: listSessions(), agents: agentsAvailable(), demo: !!src.demo, installed: !!installedAppCached(actualPort), update: src.demo ? null : updateInfo(), remote: remoteEnabled(), server: extraHosts().length > 0 });
+      }
+      // ---- files: on a server only, its folders one at a time, from the home folder down.
+      if (req.method === 'GET' && path === '/api/files') {
+        if (!extraHosts().length) throw new ApiError(404, 'HM_NOT_FOUND', L('Les fichiers ne s’affichent que sur un rango serveur.', 'Files only show on a server rango.'));
+        try { return json(res, 200, listFolder(url.searchParams.get('path') ?? '', { hidden: url.searchParams.get('hidden') === '1' })); }
+        catch (e: any) { throw new ApiError(e?.status ?? 400, e?.code ?? 'HM_BAD_REQUEST', e?.message ?? String(e)); }
       }
       if (req.method === 'POST' && path === '/api/app/update') {
         if (src.demo) return json(res, 400, { code: 'HM_DEMO', message: 'demo mode' });
