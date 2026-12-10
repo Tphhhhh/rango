@@ -35,7 +35,7 @@ import { createHub, ensureHubs, firewallBlocks, openFirewall } from '../app/team
 import { healClientLaunchers } from './clients.ts';
 import { funnelAnswers, isFunnelUrl } from './funnel.ts';
 import { addCollaborator, githubRepo, githubUserExists, isGithubLogin, peekRepo } from '../app/repo-access.ts';
-import { agentsAvailable, createSession, getSession, listSessions, stopAll, continueInWorktree, renameSession, duplicateSession, deleteSession, worktreeInfo, followBranch, checkImages, imagePath, validPermissionMode, DEFAULT_MODE, MAX_IMAGES, MAX_IMAGE_BYTES, markUiSeen, startRemoteLoop } from '../app/runner.ts';
+import { agentsAvailable, createSession, getSession, listSessions, stopAll, continueInWorktree, renameSession, duplicateSession, deleteSession, removeProject, worktreeInfo, followBranch, checkImages, imagePath, validPermissionMode, DEFAULT_MODE, MAX_IMAGES, MAX_IMAGE_BYTES, markUiSeen, startRemoteLoop } from '../app/runner.ts';
 import { remoteEnabled } from '../app/remote.ts';
 import { modelsFor, modelLabel, validModel, validEffort, effortLabel } from '../app/models.ts';
 import { setAppLang, L } from '../app/lang.ts';
@@ -222,7 +222,10 @@ export async function startUi(src: OpenSource, port = 7490) {
         try { const pub = await publishProject(made.project.id, { visibility: b.visibility === 'public' ? 'public' : 'private' }); return json(res, 200, { project: pub.project, url: pub.url }); }
         catch (e: any) { return json(res, 200, { project: made.project, publishError: { code: e?.code, message: e?.message } }); } // the repo exists either way
       }
-      let pm = m(/^\/api\/projects\/([\w-]+)\/publish$/);
+      // Out of the sidebar only: the folder and its sessions stay, and come back when it is opened again.
+      let pm = m(/^\/api\/projects\/([\w-]+)$/);
+      if (req.method === 'DELETE' && pm) return json(res, 200, { removed: removeProject(pm[1]).id });
+      pm = m(/^\/api\/projects\/([\w-]+)\/publish$/);
       if (req.method === 'POST' && pm) {
         if (src.demo) throw new ApiError(400, 'HM_DEMO', L('mode démo', 'demo mode'));
         const b = await body(req);

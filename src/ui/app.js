@@ -64,6 +64,9 @@ const T = FR ? {
   wtDirty: (n, f) => `${n} fichier${n > 1 ? 's' : ''} non commité${n > 1 ? 's' : ''} ser${n > 1 ? 'ont' : 'a'} perdu${n > 1 ? 's' : ''} : ${f}`,
   wtShared: (t) => `Son worktree reste : « ${t} » y travaille aussi.`, delAnyway: 'Supprimer quand même',
   deletedWt: 'Session et worktree supprimés', deletedWtFail: (e) => `Session supprimée, mais pas son worktree : ${e}`,
+  repoMenu: 'Actions du repo', hideRepo: 'Retirer de la liste', hideRepoTitle: (n) => `Retirer « ${n} » de la liste ?`, hideRepoOk: 'Retirer',
+  hideRepoNote: 'Le dossier et ses sessions restent sur ton ordinateur, rien n’est supprimé. « Ouvrir un repo » le ramène avec ses sessions.',
+  repoHidden: (n) => `${n} retiré de la liste`,
   createTeam: 'Créer l’équipe', createTeamTitle: 'Créer une équipe', creating: 'Création…', teamNamePh: 'Nom de l’équipe', teamCreated: 'Équipe créée. Invite tes coéquipiers.',
   createNote: 'Ton ordinateur héberge l’équipe : garde l’app ouverte. Ensuite, invite tes coéquipiers juste ici, sur le même Wi-Fi ou à distance avec Tailscale.',
   remote: 'À distance', remoteHint: 'La ligne marche depuis n’importe où : ton hub passe par Tailscale Funnel. Tailscale sur ce PC seulement, rien à installer de son côté.', inviting: 'Préparation…',
@@ -166,6 +169,9 @@ const T = FR ? {
   wtDirty: (n, f) => `${n} uncommitted file${n > 1 ? 's' : ''} will be lost: ${f}`,
   wtShared: (t) => `Its worktree stays: “${t}” works in it too.`, delAnyway: 'Delete anyway',
   deletedWt: 'Session and worktree deleted', deletedWtFail: (e) => `Session deleted, but not its worktree: ${e}`,
+  repoMenu: 'Repo actions', hideRepo: 'Remove from the list', hideRepoTitle: (n) => `Remove “${n}” from the list?`, hideRepoOk: 'Remove',
+  hideRepoNote: 'The folder and its sessions stay on your computer, nothing is deleted. “Open a repo” brings it back with its sessions.',
+  repoHidden: (n) => `${n} removed from the list`,
   createTeam: 'Create team', createTeamTitle: 'Create a team', creating: 'Creating…', teamNamePh: 'Team name', teamCreated: 'Team created. Invite your teammates.',
   createNote: 'Your computer hosts the team: keep the app open. Then invite your teammates right here, on the same Wi-Fi or from anywhere with Tailscale.',
   remote: 'From anywhere', remoteHint: 'The line works from anywhere: your hub goes through Tailscale Funnel. Tailscale on this computer only, nothing to install on their side.', inviting: 'Preparing…',
@@ -353,30 +359,36 @@ function askText(title, value, okLabel, note) {
   dlg.addEventListener('click', (e) => { if (downOutside && e.target === dlg && outside(e) && dlg.open) dlg.close(); downOutside = false; });
 }
 
-// ---------------------------------------------------------------- session actions (rename, duplicate, delete)
-let sessMenu = null; // { el, btn }
-function closeSessionMenu(refocus) {
-  if (!sessMenu) return;
-  const { el, btn } = sessMenu; sessMenu = null;
+// ---------------------------------------------------------------- action menus: a session's (rename, duplicate, delete), a repo's (remove from the list)
+let actMenu = null; // { el, btn }
+function closeActMenu(refocus) {
+  if (!actMenu) return;
+  const { el, btn } = actMenu; actMenu = null;
   el.remove(); btn?.setAttribute('aria-expanded', 'false');
   if (refocus && btn?.isConnected) btn.focus();
 }
-document.addEventListener('pointerdown', (e) => { if (sessMenu && !e.target.closest?.('.smenu') && !sessMenu.btn?.contains(e.target)) closeSessionMenu(); });
-window.addEventListener('resize', () => closeSessionMenu());
-// at: the button that opened it, or a point (right click).
+document.addEventListener('pointerdown', (e) => { if (actMenu && !e.target.closest?.('.smenu') && !actMenu.btn?.contains(e.target)) closeActMenu(); });
+window.addEventListener('resize', () => closeActMenu());
+const menuItem = (key, label, ic, fn, opts = {}) => h('button', { type: 'button', class: `mopt${opts.danger ? ' danger' : ''}`, role: 'menuitem', 'data-key': `sm:${key}`, disabled: !!opts.disabled, title: opts.title || null,
+  onclick: () => { closeActMenu(); fn(); } }, h('span', { class: 'mo-i' }, icon(ic)), h('span', { class: 'mo-l' }, label));
 function openSessionMenu(meta, at) {
-  const btn = at instanceof Element ? at : null;
-  if (sessMenu && btn && sessMenu.btn === btn) return closeSessionMenu();
-  closeSessionMenu();
   const busy = meta.status === 'running' || meta.status === 'permission';
-  const item = (key, label, ic, fn, opts = {}) => h('button', { type: 'button', class: `mopt${opts.danger ? ' danger' : ''}`, role: 'menuitem', 'data-key': `sm:${key}`, disabled: !!opts.disabled, title: opts.title || null,
-    onclick: () => { closeSessionMenu(); fn(); } }, h('span', { class: 'mo-i' }, icon(ic)), h('span', { class: 'mo-l' }, label));
-  const el = h('div', { class: 'mmenu smenu', role: 'menu', 'aria-label': T.sessionMenu },
-    item('rename', T.rename, I.pencil, () => renameSession(meta)),
-    item('duplicate', T.duplicate, I.dup, () => duplicateSession(meta), { disabled: busy, title: busy ? T.duplicateBusy : null }),
-    item('delete', T.del, I.trash, () => deleteSession(meta), { danger: true }));
+  openActMenu(at, T.sessionMenu, [
+    menuItem('rename', T.rename, I.pencil, () => renameSession(meta)),
+    menuItem('duplicate', T.duplicate, I.dup, () => duplicateSession(meta), { disabled: busy, title: busy ? T.duplicateBusy : null }),
+    menuItem('delete', T.del, I.trash, () => deleteSession(meta), { danger: true })]);
+}
+function openRepoMenu(p, at) {
+  openActMenu(at, `${T.repoMenu} · ${p.name}`, [menuItem('hide-repo', T.hideRepo, I.x, () => hideRepo(p))]);
+}
+// at: the button that opened it, or a point (right click).
+function openActMenu(at, label, items) {
+  const btn = at instanceof Element ? at : null;
+  if (actMenu && btn && actMenu.btn === btn) return closeActMenu();
+  closeActMenu();
+  const el = h('div', { class: 'mmenu smenu', role: 'menu', 'aria-label': label }, items);
   el.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSessionMenu(true); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeActMenu(true); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const opts = [...el.querySelectorAll('.mopt:not(:disabled)')];
@@ -391,8 +403,17 @@ function openSessionMenu(meta, at) {
   const y = r.bottom + 4 + hh > innerHeight - 8 ? Math.max(8, r.top - 4 - hh) : r.bottom + 4;
   el.style.left = `${x}px`; el.style.top = `${y}px`;
   btn?.setAttribute('aria-expanded', 'true');
-  sessMenu = { el, btn };
+  actMenu = { el, btn };
   setTimeout(() => el.querySelector('.mopt:not(:disabled)')?.focus(), 0);
+}
+// Out of the list only: the server keeps the folder and its sessions, and a reopen brings both back.
+async function hideRepo(p) {
+  if (!(await askConfirm(T.hideRepoTitle(p.name), T.hideRepoNote, T.hideRepoOk))) return;
+  const here = S.draft.projectId === p.id;
+  try { await api(`/api/projects/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); } catch (e) { return toast(e.message); }
+  await refreshApp();
+  if (here) { S.session = null; goHome(); }
+  toast(T.repoHidden(p.name));
 }
 async function renameSession(meta, title = null) {
   const v = title ?? await askText(T.renameTitle, meta.title, T.rename, S.team?.snapshot ? T.renameNote : null);
@@ -543,9 +564,11 @@ function renderSideList(app, list) {
     const open = !S.collapsed[p.id];
     const team = S.teamProject === p.id && snap ? snap : null;
     return h('div', { class: 'proj' },
-      h('div', { class: 'proj-line' },
+      h('div', { class: 'proj-line', oncontextmenu: (e) => { e.preventDefault(); openRepoMenu(p, { x: e.clientX, y: e.clientY }); } },
         h('button', { class: 'proj-head', 'aria-expanded': String(open), 'data-key': `p:${p.id}`, onclick: () => setFolded(p.id, open) },
           icon(I.chev), h('span', { class: 'pname' }, p.name)),
+        h('button', { class: 'proj-more', title: T.repoMenu, 'aria-label': `${T.repoMenu} · ${p.name}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-key': `pm:${p.id}`,
+          onclick: (e) => { e.stopPropagation(); openRepoMenu(p, e.currentTarget); } }, icon(I.dots)),
         h('button', { class: 'proj-add', title: `${T.newSession} · ${p.name}`, 'aria-label': `${T.newSession} · ${p.name}`, onclick: () => goHome(p.id) }, icon(I.plus))),
       open ? (team ? teamGroups(team, mine, p.id) : mine.map(myRow)) : null);
   }));

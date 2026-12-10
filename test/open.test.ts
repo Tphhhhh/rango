@@ -46,6 +46,14 @@ test('rango open: gates (host, token, origin, header), projects by path, team re
     const app = await get('/api/app');
     assert.ok(app.projects.some((p: any) => p.path === repo));
     assert.equal((await send('POST', '/api/projects', { source: 'not a repo or link' })).status, 400);
+    // Removed from the list (the folder stays), then opened again: back, same id.
+    const pid = opened.project.id;
+    assert.equal((await fetch(`${base}/api/projects/${pid}`, { method: 'DELETE', headers: { cookie } })).status, 403, 'needs the UI header');
+    assert.equal((await (await send('DELETE', `/api/projects/${pid}`, undefined)).json()).removed, pid);
+    assert.ok(!(await get('/api/app')).projects.some((p: any) => p.id === pid), 'out of the list');
+    assert.equal((await send('DELETE', `/api/projects/${pid}`, undefined)).status, 400, 'unknown once removed');
+    assert.equal((await (await send('POST', '/api/projects', { source: repo })).json()).project.id, pid);
+    assert.ok((await get('/api/app')).projects.some((p: any) => p.id === pid), 'back in the list');
 
     const team = (await get('/api/team')).team;
     assert.equal(team.connected, true);

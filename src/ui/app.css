@@ -177,10 +177,11 @@ body.term-full .term-resizer { top: 44px; bottom: auto; }
 .proj-head > svg { transition: transform 120ms ease; width: 12px; height: 12px; }
 .proj-head[aria-expanded="false"] > svg { transform: rotate(-90deg); }
 .proj-head .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proj-add { opacity: 0; border: 0; background: transparent; color: var(--muted); padding: 2px; border-radius: 4px; display: grid; width: 22px; height: 22px; place-items: center; }
+.proj-add, .proj-more { opacity: 0; border: 0; background: transparent; color: var(--muted); padding: 2px; border-radius: 4px; display: grid; width: 22px; height: 22px; place-items: center; flex: none; }
+.proj-more svg { stroke-width: 2.8; }
 .proj-line { display: flex; align-items: center; }
-.proj-line:hover .proj-add, .proj-add:focus-visible { opacity: 1; }
-.proj-add:hover { background: var(--active); color: var(--text); }
+.proj-line:hover .proj-add, .proj-add:focus-visible, .proj-line:hover .proj-more, .proj-more:focus-visible, .proj-more[aria-expanded="true"] { opacity: 1; }
+.proj-add:hover, .proj-more:hover, .proj-more[aria-expanded="true"] { background: var(--active); color: var(--text); }
 .srow {
   width: 100%; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 8px 4px 22px;
   border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13.5px;
