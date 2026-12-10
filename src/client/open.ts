@@ -20,7 +20,7 @@ import { HM_ENTRY } from './builder.ts';
 import { decodeInvite } from '../shared/invite.ts';
 import { VERSION } from '../shared/version.ts';
 import type { Snapshot } from '../shared/types.ts';
-import { listProjects, openProject, projectById, projectForRemote, folderChanges, gitView, gitAction, type GitActionName, discoverRepos, pickFolder, createLocalRepo, publishProject } from '../app/projects.ts';
+import { listProjects, openProject, projectById, projectForRemote, folderChanges, gitView, gitAction, type GitActionName, discoverRepos, pickFolder, createLocalRepo, publishProject, workspaceLabel } from '../app/projects.ts';
 import { createTerm, getTerm, listTerms, closeTerm, closeAllTerms } from '../app/terminal.ts';
 import { WebSocketServer } from 'ws';
 import { createRequire } from 'node:module';
@@ -196,7 +196,7 @@ export async function startUi(src: OpenSource, port = 7490) {
       // ---- app
       if (req.method === 'GET' && path === '/api/app') {
         // `server`: a rango on a server (HM_UI_HOSTS) shows its Files tab where a laptop's shows Team.
-        return json(res, 200, { projects: listProjects(), sessions: listSessions(), agents: agentsAvailable(), demo: !!src.demo, installed: !!installedAppCached(actualPort), update: src.demo ? null : updateInfo(), remote: remoteEnabled(), server: extraHosts().length > 0 });
+        return json(res, 200, { projects: listProjects(), sessions: listSessions(), agents: agentsAvailable(), demo: !!src.demo, installed: !!installedAppCached(actualPort), update: src.demo ? null : updateInfo(), remote: remoteEnabled(), server: extraHosts().length > 0, workspace: workspaceLabel() });
       }
       // ---- files: on a server only, its folders one at a time, from the home folder down.
       if (req.method === 'GET' && path === '/api/files') {
