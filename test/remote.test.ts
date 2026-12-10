@@ -57,6 +57,7 @@ test('remote: a conversation goes to the Claude app, the phone talks, rango take
   process.env.HM_STATE_DIR = join(root, 'state');
   process.env.CLAUDE_CONFIG_DIR = join(root, 'claude');
   process.env.HM_REMOTE_CONTROL = '1';
+  process.env.HM_REMOTE_AFTER_SEC = '-1'; // the Phone button and the away timer only (after each answer: remote-park.test.ts)
   process.env.HM_TMUX = resolve(import.meta.dirname, 'fixtures', 'fake-tmux.mjs');
   process.env.FAKE_TMUX_STATE = join(root, 'tmux.json');
   const repo = join(root, 'repo');
@@ -131,10 +132,22 @@ test('remote: a conversation goes to the Claude app, the phone talks, rango take
     assert.equal(scanAppSessions().filter((x) => x.origin?.file === appFile).length, 1, 'imported once');
     appendFileSync(appFile, userLine('encore') + answerLine('Voilà.'));
     await waitFor(() => a.items.filter((x: any) => x.kind === 'turn').length === 2, 'live from the app');
-    // Writing here: it goes on in rango, as a copy of the app's conversation.
+    // Looking at its context starts no Claude here: the app's runs it.
+    const ctx = await a.contextInfo();
+    assert.equal(ctx.estimate, true);
+    assert.equal(a.proc, null, 'no second Claude on the app conversation');
+    // Writing here: it goes on in rango, as a copy of the app's conversation, even if a
+    // Claude was already resumed on it without the copy flag (what an older rango did).
+    a.ensureClaude();
+    const early = a.proc;
+    await new Promise((r) => setTimeout(r, 200)); // it is up, on the app's conversation
+    assert.equal(a.meta.agentSessionId, 'app-conv-1');
     a.send('je continue ici');
     assert.equal(a.meta.origin?.adopted, true);
+    assert.notEqual(a.proc, early, 'the Claude resumed as is goes');
     await waitFor(() => a.meta.agentSessionId === 'fork-of-app-conv-1', 'forked from the app conversation');
+    assert.equal(a.meta.forkPending, undefined);
+    assert.equal(a.items.filter((x: any) => x.kind === 'note' && x.icon === 'remote').length, 1, 'said once that it goes on in a copy');
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in prev)) delete process.env[k];
     Object.assign(process.env, prev);

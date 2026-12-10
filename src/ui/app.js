@@ -49,7 +49,7 @@ const T = FR ? {
   wtWill: 'Nouvelle branche hm/… dans .hm/worktrees · ton dossier du repo n’est pas touché', repoWill: (b) => `Dans le dossier du repo${b ? ` · branche ${b}` : ''}`,
   toPhone: 'Téléphone', toPhoneHint: 'Passer cette conversation dans l’app Claude (téléphone, Desktop). Écris-lui ici pour la reprendre.', toPhoneEmpty: 'Écris d’abord un message : il n’y a encore rien à envoyer à l’app.',
   takeBack: 'Reprendre ici', takeBackHint: 'La reprendre dans rango : elle ne sera plus active dans l’app Claude.',
-  inApp: 'Dans l’app Claude (téléphone, Desktop).', inAppIdle: 'Écris ici pour la reprendre.', inAppBusy: 'Claude répond dans l’app.', inAppStarting: 'Passage dans l’app Claude…', openInApp: 'Ouvrir dans l’app',
+  inApp: 'Dans l’app Claude (téléphone, Desktop).', inAppIdle: 'Écris ici pour la reprendre.', inAppAuto: 'Aussi dans l’app Claude (téléphone, Desktop).', inAppAutoIdle: 'Écris ici ou dans l’app.', inAppBusy: 'Claude répond dans l’app.', inAppStarting: 'Passage dans l’app Claude…', openInApp: 'Ouvrir dans l’app',
   fromApp: 'Lancée depuis l’app Claude.', fromAppIdle: 'Écris ici pour continuer dans rango.', fromAppBusy: 'Claude répond dans l’app.', phoneMark: 'dans l’app Claude',
   continueWt: 'Continuer dans un worktree', continueWtConfirm: 'Continuer cette session dans un worktree ?\n\nLa conversation reprend sur une nouvelle branche isolée (hm/…). Ton dossier du repo garde ses modifications non commitées.',
   continuedIn: 'Cette session continue dans un worktree.', openIt: 'Ouvrir', continuedFrom: 'Suite d’une session du dossier du repo.', location: 'Emplacement',
@@ -156,7 +156,7 @@ const T = FR ? {
   wtWill: 'New branch hm/… in .hm/worktrees · your repo folder is untouched', repoWill: (b) => `In the repo folder${b ? ` · branch ${b}` : ''}`,
   toPhone: 'Phone', toPhoneHint: 'Hand this conversation over to the Claude app (phone, Desktop). Write to it here to take it back.', toPhoneEmpty: 'Write a message first: there is nothing to send to the app yet.',
   takeBack: 'Take back', takeBackHint: 'Take it back into rango: it will no longer be active in the Claude app.',
-  inApp: 'In the Claude app (phone, Desktop).', inAppIdle: 'Write here to take it back.', inAppBusy: 'Claude is answering in the app.', inAppStarting: 'Handing over to the Claude app…', openInApp: 'Open in the app',
+  inApp: 'In the Claude app (phone, Desktop).', inAppIdle: 'Write here to take it back.', inAppAuto: 'Also in the Claude app (phone, Desktop).', inAppAutoIdle: 'Write here or in the app.', inAppBusy: 'Claude is answering in the app.', inAppStarting: 'Handing over to the Claude app…', openInApp: 'Open in the app',
   fromApp: 'Started from the Claude app.', fromAppIdle: 'Write here to go on in rango.', fromAppBusy: 'Claude is answering in the app.', phoneMark: 'in the Claude app',
   continueWt: 'Continue in a worktree', continueWtConfirm: 'Continue this session in a worktree?\n\nThe conversation resumes on a new isolated branch (hm/…). Your repo folder keeps its uncommitted changes.',
   continuedIn: 'This session continues in a worktree.', openIt: 'Open', continuedFrom: 'Continued from a session in the repo folder.', location: 'Location',
@@ -1578,7 +1578,8 @@ function appBanner(m) {
   if (!inAppNow(m)) return null;
   const busy = m.status === 'running';
   const r = m.remote;
-  const line = r ? [T.inApp, ' ', r.state === 'starting' ? T.inAppStarting : busy ? T.inAppBusy : T.inAppIdle] : [T.fromApp, ' ', busy ? T.fromAppBusy : T.fromAppIdle];
+  // Sent there by rango after an answer: it is in both places, writing here works as usual.
+  const line = r ? [r.auto ? T.inAppAuto : T.inApp, ' ', r.state === 'starting' ? T.inAppStarting : busy ? T.inAppBusy : r.auto ? T.inAppAutoIdle : T.inAppIdle] : [T.fromApp, ' ', busy ? T.fromAppBusy : T.fromAppIdle];
   return h('div', { class: 'app-banner', role: 'status' }, icon(I.phone), h('span', { class: 'ab-t' }, ...line),
     r?.url ? h('a', { class: 'link', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, T.openInApp) : null);
 }

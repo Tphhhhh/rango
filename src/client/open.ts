@@ -295,7 +295,8 @@ export async function startUi(src: OpenSource, port = 7490) {
         if (req.method === 'POST' && action === '/message') {
           const b = await body(req, MESSAGE_LIMIT);
           const images = checkImages(b.images);
-          if (s.meta.remote) await s.fromRemote(); // writing here takes it back from the Claude app
+          // Writing here takes it back from the Claude app (quietly when rango sent it there itself).
+          if (s.meta.remote) await s.fromRemote(!!s.meta.remote.auto);
           s.send(String(b.text ?? ''), images);
           return json(res, 200, { ok: true });
         }
@@ -350,7 +351,7 @@ export async function startUi(src: OpenSource, port = 7490) {
         const s = getSession(mm[1]);
         if (!s) throw new ApiError(404, 'HM_SESSION_UNKNOWN', L('session inconnue', 'unknown session'));
         if (req.method === 'GET' && mm[2] === 'context') return json(res, 200, await s.contextInfo());
-        if (req.method === 'POST' && mm[2] === 'compact') { if (s.meta.remote) await s.fromRemote(); s.send('/compact'); return json(res, 200, { ok: true }); }
+        if (req.method === 'POST' && mm[2] === 'compact') { if (s.meta.remote) await s.fromRemote(!!s.meta.remote.auto); s.send('/compact'); return json(res, 200, { ok: true }); }
         if (req.method === 'GET' && mm[2] === 'info') {
           const p = projectById(s.meta.projectId);
           let osName = `${osType()} ${release()}`;

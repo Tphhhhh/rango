@@ -19,6 +19,9 @@ export const remoteEnabled = () => process.env.HM_REMOTE_CONTROL === '1';
 export const remoteMax = () => { const n = Number(process.env.HM_REMOTE_MAX ?? 3); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 3; };
 // Minutes without a visible page before rango parks recent conversations by itself (0: never).
 export const awayMinutes = () => { const n = Number(process.env.HM_REMOTE_AWAY_MIN ?? 5); return Number.isFinite(n) && n >= 0 ? n : 5; };
+// Seconds after an answer in rango before the conversation goes back to the Claude app
+// (below 0: never). A quick reply in rango within that time keeps the same Claude process.
+export const afterTurnSeconds = () => { const n = Number(process.env.HM_REMOTE_AFTER_SEC ?? 20); return Number.isFinite(n) ? n : 20; };
 
 // ---------------------------------------------------------------- transcripts
 export const claudeProjectsDir = () => join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');

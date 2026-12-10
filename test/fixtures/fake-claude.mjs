@@ -4,9 +4,9 @@
 // whether it was allowed, exactly as the real CLI does over stream-json.
 import { createInterface } from 'node:readline';
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
-// --resume X --fork-session: a new conversation id, like the real CLI.
+// --resume X goes on in X; with --fork-session, in a new conversation id, like the real CLI.
 const resumeIdx = process.argv.indexOf('--resume');
-const sid = resumeIdx > 0 && process.argv.includes('--fork-session') ? `fork-of-${process.argv[resumeIdx + 1]}` : 'fake-session-1';
+const sid = resumeIdx > 0 ? (process.argv.includes('--fork-session') ? `fork-of-${process.argv[resumeIdx + 1]}` : process.argv[resumeIdx + 1]) : 'fake-session-1';
 // Model: --model at start, set_model on the control channel; reported on each assistant message.
 const argModel = process.argv.indexOf('--model');
 let model = argModel > 0 ? process.argv[argModel + 1] : 'claude-x';

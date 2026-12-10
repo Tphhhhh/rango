@@ -138,14 +138,21 @@ name, for example "rango · myserver".
   `claude --resume <id> --remote-control` in a tmux session. What is said in the app
   shows up in rango as it happens. Write in rango and the conversation comes back
   here, as soon as Claude is not answering in the app.
+- **After each answer.** The conversation goes to the app by itself 20 seconds after
+  each answer in rango (`HM_REMOTE_AFTER_SEC`, default 20; a negative value turns
+  this off). The app keeps the same entry for it each time. Reply in rango within
+  those 20 seconds and the same Claude process answers.
 - **When you leave.** After 5 minutes with no rango page in view, the most recent
   conversations go to the app by themselves (`HM_REMOTE_AWAY_MIN`, default 5; `0`
-  turns this off). At most 3 go at once (`HM_REMOTE_MAX`), each from the last 12
-  hours: each one is a Claude Code process of 150 to 250 MB.
+  turns this off), each from the last 12 hours.
+- **At most 3 at once** in the app (`HM_REMOTE_MAX`), since each one is a Claude
+  Code process of 150 to 250 MB. When another one needs a place, the one rango sent
+  there longest ago gives up its place and stays in the app's list as offline, with
+  its history. One sent with the Phone button keeps its place.
 - **Conversations started from the app.** These come from a `claude remote-control`
   server running in a project folder. They show up in rango, live. Write in one and
   it goes on in rango as a copy (Claude's `--fork-session`). The app keeps the
-  original.
+  original, and the copy appears there as a separate conversation after the answer.
 - **Needs** tmux, and Remote Control on your Claude account (a Pro, Max, Team or
   Enterprise plan; not an API key).
 
