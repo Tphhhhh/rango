@@ -105,19 +105,32 @@ function askCodex(): Promise<ModelList> {
   });
 }
 
-const cache = new Map<Agent, Promise<ModelList>>();
-export function modelsFor(agent: Agent): Promise<ModelList> {
-  let p = cache.get(agent);
-  if (!p) {
-    p = (agent === 'claude' ? askClaude() : askCodex()).catch((e) => {
-      log(`models ${agent}: ${e?.message ?? e}`);
-      cache.delete(agent); // ask again next time
-      return FALLBACK[agent];
-    });
-    cache.set(agent, p);
+// A rango on a server runs for weeks while new models come out and the CLI
+// updates itself: past this age the list is asked again, in the background
+// (the picker keeps the last list until the new one is there).
+export const MODELS_TTL_MS = 60 * 60_000;
+const cache = new Map<Agent, { list: Promise<ModelList>; at: number; asking?: boolean }>();
+const ask = (agent: Agent) => (agent === 'claude' ? askClaude() : askCodex());
+export function modelsFor(agent: Agent, now = Date.now(), asker: (a: Agent) => Promise<ModelList> = ask): Promise<ModelList> {
+  const c = cache.get(agent);
+  if (c && now - c.at < MODELS_TTL_MS) return c.list;
+  if (c) {
+    if (!c.asking) {
+      c.asking = true;
+      asker(agent).then((list) => { cache.set(agent, { list: Promise.resolve(list), at: Date.now() }); },
+        (e) => { log(`models ${agent}: ${e?.message ?? e}`); c.asking = false; c.at = Date.now() - MODELS_TTL_MS + 60_000; }); // retry in a minute
+    }
+    return c.list;
   }
-  return p;
+  const list = asker(agent).catch((e) => {
+    log(`models ${agent}: ${e?.message ?? e}`);
+    cache.delete(agent); // ask again next time
+    return FALLBACK[agent];
+  });
+  cache.set(agent, { list, at: now });
+  return list;
 }
+export const clearModelsCache = () => cache.clear();
 // Label shown in the transcript when the model changes; the value itself otherwise.
 export async function modelLabel(agent: Agent, value: string | undefined): Promise<string> {
   const list = await Promise.race([modelsFor(agent), new Promise<null>((r) => setTimeout(() => r(null), 1500))]);

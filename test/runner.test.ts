@@ -605,3 +605,26 @@ test('removing a repo from the list deletes nothing: its sessions come back when
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('models: a list older than an hour is asked again in the background, the last one is served meanwhile', async () => {
+  const { modelsFor, clearModelsCache, MODELS_TTL_MS } = await import('../src/app/models.ts');
+  clearModelsCache();
+  const lists = [
+    { default: {}, models: [{ value: 'opus', label: 'Opus 5.5', main: true }] },
+    { default: {}, models: [{ value: 'opus', label: 'Opus 5.6', main: true }] },
+  ];
+  let asked = 0;
+  const asker = async () => lists[Math.min(asked++, 1)];
+  const t0 = Date.now();
+  assert.equal((await modelsFor('claude', t0, asker)).models[0].label, 'Opus 5.5');
+  assert.equal((await modelsFor('claude', t0 + MODELS_TTL_MS - 1, asker)).models[0].label, 'Opus 5.5');
+  assert.equal(asked, 1);
+  // Expired: the old list right away, a new question once.
+  const stale = modelsFor('claude', t0 + MODELS_TTL_MS + 1, asker);
+  void modelsFor('claude', t0 + MODELS_TTL_MS + 2, asker);
+  assert.equal(asked, 2);
+  assert.equal((await stale).models[0].label, 'Opus 5.5');
+  await new Promise((r) => setImmediate(r));
+  assert.equal((await modelsFor('claude', Date.now(), asker)).models[0].label, 'Opus 5.6');
+  clearModelsCache();
+});
